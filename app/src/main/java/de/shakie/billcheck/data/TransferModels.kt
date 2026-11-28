@@ -1,9 +1,46 @@
 package de.shakie.billcheck.data
 
+import de.shakie.billcheck.domain.WallClock
+import java.time.ZoneId
+
+/** Version 3 stores receipt and statement dates as wall-clock values, see [WallClock]. */
+const val TRANSFER_FORMAT_VERSION = 3
+
+/** Last version whose receipt and statement dates were instants of the exporting device. */
+const val LEGACY_INSTANT_TRANSFER_FORMAT_VERSION = 2
+
 data class TransferPackage(
-    val formatVersion: Int = 2,
+    val formatVersion: Int = TRANSFER_FORMAT_VERSION,
     val exportedAt: Long,
     val trips: List<TransferTrip>,
+)
+
+/**
+ * Converts the dates of an export written before [TRANSFER_FORMAT_VERSION]. The original time
+ * zone was never stored, so the importing device's zone is the best available reading.
+ */
+internal fun TransferPackage.withLegacyInstantsAsWallClock(
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): TransferPackage = copy(
+    formatVersion = TRANSFER_FORMAT_VERSION,
+    trips = trips.map { trip ->
+        trip.copy(
+            receipts = trip.receipts.map { receipt ->
+                receipt.copy(occurredAt = WallClock.fromInstant(receipt.occurredAt, zoneId))
+            },
+            reconciliations = trip.reconciliations.map { reconciliation ->
+                reconciliation.copy(
+                    lines = reconciliation.lines.map { line ->
+                        line.copy(
+                            occurredOn = line.occurredOn?.let {
+                                WallClock.fromLegacyStatementDate(it, zoneId)
+                            },
+                        )
+                    },
+                )
+            },
+        )
+    },
 )
 
 data class TransferTrip(

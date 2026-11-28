@@ -15,12 +15,19 @@ object BackupJsonCodec {
         val root = JSONObject(text)
         require(root.optString("format") == "bill-check") { "Unsupported backup format" }
         val version = root.getInt("version")
-        require(version == 2) { "Unsupported backup version: $version" }
-        return TransferPackage(
+        require(version in LEGACY_INSTANT_TRANSFER_FORMAT_VERSION..TRANSFER_FORMAT_VERSION) {
+            "Unsupported backup version: $version"
+        }
+        val decoded = TransferPackage(
             formatVersion = version,
             exportedAt = root.getLong("exportedAt"),
             trips = root.getJSONArray("trips").objects(::decodeTrip),
         )
+        return if (version == LEGACY_INSTANT_TRANSFER_FORMAT_VERSION) {
+            decoded.withLegacyInstantsAsWallClock()
+        } else {
+            decoded
+        }
     }
 
     private fun encodeTrip(value: TransferTrip) = JSONObject().apply {

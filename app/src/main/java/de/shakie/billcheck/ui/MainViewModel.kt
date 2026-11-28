@@ -46,7 +46,7 @@ import de.shakie.billcheck.update.UpdateRelease
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
+import de.shakie.billcheck.domain.WallClock
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 import java.util.Locale
@@ -590,7 +590,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val draft = BatchReceiptExtractionMapper.map(
                 extracted = extracted,
                 currencies = tripWithCurrencies.currencies,
-                fallbackOccurredAt = item.createdAt,
+                fallbackOccurredAt = WallClock.fromInstant(item.createdAt),
                 existingReceipts = repository.receiptsForTrip(item.tripId).map { it.receipt },
             )
             val tipMinor = if (trip.defaultTipSelected) trip.defaultTipMinor else 0L
@@ -1215,7 +1215,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT),
                 )
             }.getOrNull() ?: return null
-            return date.atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            return WallClock.toMillis(date.atTime(time))
         }
 
         private fun normalizeTripCurrencies(

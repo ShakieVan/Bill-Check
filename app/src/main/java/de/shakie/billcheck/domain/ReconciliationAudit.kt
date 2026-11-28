@@ -3,8 +3,6 @@ package de.shakie.billcheck.domain
 import de.shakie.billcheck.data.ReceiptEntity
 import de.shakie.billcheck.data.ReconciliationWithLines
 import java.math.BigInteger
-import java.time.Instant
-import java.time.ZoneId
 
 enum class StatementTotalCheck { MATCH, MISMATCH, UNAVAILABLE, CURRENCY_MISMATCH }
 
@@ -70,14 +68,13 @@ object ReconciliationAuditor {
             computedDeclaredCurrency == declaredMinor -> StatementTotalCheck.MATCH
             else -> StatementTotalCheck.MISMATCH
         }
-        val zone = ZoneId.systemDefault()
         val statementDates = reconciliation.lines.mapNotNull { related ->
-            related.line.occurredOn?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+            related.line.occurredOn?.let(WallClock::date)
         }
         val minDate = statementDates.minOrNull()
         val maxDate = statementDates.maxOrNull()
         val receiptsOutsideRange = if (minDate == null || maxDate == null) 0 else receipts.count {
-            val date = Instant.ofEpochMilli(it.occurredAt).atZone(zone).toLocalDate()
+            val date = WallClock.date(it.occurredAt)
             date < minDate || date > maxDate
         }
         val statementFingerprints = reconciliation.lines.map { related ->

@@ -29,7 +29,8 @@ die neuen IDs abgebildet, sodass 1:1-Zuordnungen erhalten bleiben.
 
 ## Sicherheit und Grenzen
 
-- Der Manifestleser akzeptiert nur Formatversion 1 und begrenzt das Manifest
+- Der Manifestleser akzeptiert die Formatversionen 2 und 3 (Version 2 mit
+  Datumsumrechnung, siehe `wall-clock-dates.md`) und begrenzt das Manifest
   auf 10 MiB.
 - Es werden nur explizit im Manifest referenzierte Bilder wiederhergestellt;
   beliebige ZIP-Pfade werden niemals auf das Dateisystem geschrieben.

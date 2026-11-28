@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import de.shakie.billcheck.domain.ReconciliationStatus
 import de.shakie.billcheck.domain.CurrencyAmount
 import de.shakie.billcheck.domain.MoneyCalculator
+import de.shakie.billcheck.domain.WallClock
 import java.math.BigDecimal
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -512,7 +513,7 @@ class DataTransferManager(
         "${BigDecimal.valueOf(value).movePointLeft(CurrencyAmount.fractionDigits(currencyCode)).toPlainString()} $currencyCode"
 
     private fun formatDate(value: Long?): String = value?.let {
-        DateTimeFormatter.ISO_LOCAL_DATE.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
+        DateTimeFormatter.ISO_LOCAL_DATE.format(WallClock.date(it))
     }.orEmpty()
 
     private fun formatTimestamp(value: Long): String =

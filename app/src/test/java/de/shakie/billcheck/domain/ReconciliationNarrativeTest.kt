@@ -7,7 +7,7 @@ import de.shakie.billcheck.data.ReconciliationWithLines
 import de.shakie.billcheck.data.StatementLineEntity
 import de.shakie.billcheck.data.StatementLineWithMatches
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -110,5 +110,5 @@ class ReconciliationNarrativeTest {
     )
 
     private fun date(value: String): Long = LocalDate.parse(value)
-        .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 }

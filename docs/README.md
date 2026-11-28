@@ -17,6 +17,8 @@ Fehlschläge dauerhaft außerhalb einzelner Chats fest.
   Heimatwährung, mehrere Reisewährungen und getrennte Kurs-Snapshots
 - [`decisions/receipt-image-storage.md`](decisions/receipt-image-storage.md):
   Kamera, Systemgalerie, dauerhafter MediaStore-Import und Bildlebenszyklen
+- [`decisions/wall-clock-dates.md`](decisions/wall-clock-dates.md):
+  zeitzonenfeste Beleg- und Rechnungsdaten samt Umstellung alter Daten
 - [`decisions/reconciliation-matching.md`](decisions/reconciliation-matching.md):
   1:1-Zuordnung, Status und Lebenszyklus von Rechnungsabgleichen
 - [`decisions/ai-image-extraction.md`](decisions/ai-image-extraction.md):

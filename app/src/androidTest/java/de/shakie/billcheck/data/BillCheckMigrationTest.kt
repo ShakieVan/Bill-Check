@@ -11,6 +11,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 @RunWith(AndroidJUnit4::class)
 class BillCheckMigrationTest {
@@ -95,6 +99,7 @@ class BillCheckMigrationTest {
                 BillCheckDatabase.MIGRATION_5_6,
                 BillCheckDatabase.MIGRATION_6_7,
                 BillCheckDatabase.MIGRATION_7_8,
+                BillCheckDatabase.MIGRATION_8_9,
             )
             .build()
         roomDatabase.openHelper.writableDatabase.apply {
@@ -180,6 +185,57 @@ class BillCheckMigrationTest {
                 assertEquals(true, uniqueReceiptIndex)
             }
             version = 8
+        }
+        helper.close()
+    }
+
+    @Test
+    fun migration8To9FreezesReceiptTimesAndRestoresStatementDays() {
+        val cairo = ZoneId.of("Africa/Cairo")
+        val berlin = ZoneId.of("Europe/Berlin")
+        // Entered in Cairo: a receipt at 19:42 and a statement line dated 10 August 2026.
+        val receiptInstant = LocalDateTime.of(2026, 8, 10, 19, 42).atZone(cairo).toInstant().toEpochMilli()
+        val lineInstant = LocalDate.of(2026, 8, 10).atStartOfDay(cairo).toInstant().toEpochMilli()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(DATABASE_NAME)
+                .callback(object : SupportSQLiteOpenHelper.Callback(8) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE receipts (id TEXT NOT NULL PRIMARY KEY, occurredAt INTEGER NOT NULL)")
+                        db.execSQL("CREATE TABLE statement_lines (id TEXT NOT NULL PRIMARY KEY, occurredOn INTEGER)")
+                    }
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+        helper.writableDatabase.apply {
+            execSQL("INSERT INTO receipts VALUES ('receipt', $receiptInstant)")
+            execSQL("INSERT INTO statement_lines VALUES ('line', $lineInstant)")
+            execSQL("INSERT INTO statement_lines VALUES ('undated', NULL)")
+
+            // The update runs at home, one hour behind Cairo.
+            BillCheckDatabase.migrateDatesToWallClock(this, berlin)
+
+            query("SELECT occurredAt FROM receipts WHERE id='receipt'").use { cursor ->
+                cursor.moveToFirst()
+                // The receipt keeps what the old version showed in Berlin: 18:42.
+                assertEquals(
+                    LocalDateTime.of(2026, 8, 10, 18, 42).toInstant(ZoneOffset.UTC).toEpochMilli(),
+                    cursor.getLong(0),
+                )
+            }
+            query("SELECT occurredOn FROM statement_lines WHERE id='line'").use { cursor ->
+                cursor.moveToFirst()
+                // Shown as 9 August 23:00 in Berlin before; the printed day is restored.
+                assertEquals(
+                    LocalDate.of(2026, 8, 10).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+                    cursor.getLong(0),
+                )
+            }
+            query("SELECT occurredOn FROM statement_lines WHERE id='undated'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(true, cursor.isNull(0))
+            }
         }
         helper.close()
     }

@@ -6,7 +6,7 @@ import de.shakie.billcheck.domain.AiSuggestionCertainty
 import de.shakie.billcheck.domain.VerifiedReconciliationReport
 import de.shakie.billcheck.domain.VerifiedReconciliationEntry
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.ZoneOffset
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -302,7 +302,7 @@ class LocalAiExtractionProviderTest {
 
     @Test
     fun `summary prompt forbids positive verdicts while discrepancies remain`() {
-        val localZone = ZoneId.systemDefault()
+        val localZone = ZoneOffset.UTC
         val decemberTwentieth = LocalDate.of(2024, 12, 20)
             .atStartOfDay(localZone)
             .toInstant()

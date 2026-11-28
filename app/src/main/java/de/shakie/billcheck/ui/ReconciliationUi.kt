@@ -98,9 +98,8 @@ import de.shakie.billcheck.domain.ReconciliationNarrator
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.text.NumberFormat
-import java.time.Instant
+import de.shakie.billcheck.domain.WallClock
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.ResolverStyle
@@ -1490,14 +1489,14 @@ private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.M
 
 private fun parseDate(value: String): Long? = try {
     value.trim().takeIf { it.isNotEmpty() }?.let {
-        LocalDate.parse(it, dateFormatter).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        WallClock.toMillis(LocalDate.parse(it, dateFormatter))
     }
 } catch (_: DateTimeParseException) {
     null
 }
 
 private fun formatDate(value: Long): String =
-    Instant.ofEpochMilli(value).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFormatter)
+    WallClock.date(value).format(dateFormatter)
 
 private fun formatInputMinor(value: Long, currencyCode: String): String =
     NumberFormat.getNumberInstance(Locale.GERMANY).apply {

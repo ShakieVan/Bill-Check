@@ -3,10 +3,8 @@ package de.shakie.billcheck.domain
 import de.shakie.billcheck.data.NewReceiptItem
 import de.shakie.billcheck.data.ReceiptEntity
 import de.shakie.billcheck.data.TripCurrencyEntity
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -41,7 +39,6 @@ object BatchReceiptExtractionMapper {
         currencies: List<TripCurrencyEntity>,
         fallbackOccurredAt: Long,
         existingReceipts: List<ReceiptEntity>,
-        zoneId: ZoneId = ZoneId.systemDefault(),
     ): BatchReceiptDraft {
         require(currencies.isNotEmpty()) { "Trip has no currencies" }
         val defaultCurrency = currencies.firstOrNull { it.isDefault } ?: currencies.first()
@@ -79,17 +76,17 @@ object BatchReceiptExtractionMapper {
             total, item -> Math.addExact(total, item.amountMinor)
         }?.takeIf { it > 0 } ?: error("Kein gültiger Gesamtbetrag erkannt")
 
-        val occurredAt = parseOccurredAt(extracted, fallbackOccurredAt, zoneId, reasons)
+        val occurredAt = parseOccurredAt(extracted, fallbackOccurredAt, reasons)
         if (extracted.location.isBlank()) reasons += BatchReceiptReviewReason.LOCATION_MISSING
         if (extracted.checkNumber.isBlank()) reasons += BatchReceiptReviewReason.CHECK_NUMBER_MISSING
         if (extracted.totalAmountNeedsReview) reasons += BatchReceiptReviewReason.TOTAL_PLAUSIBILITY
         if (hasAmbiguousCandidate(extracted)) reasons += BatchReceiptReviewReason.AMBIGUOUS
 
-        val occurredDate = Instant.ofEpochMilli(occurredAt).atZone(zoneId).toLocalDate()
+        val occurredDate = WallClock.date(occurredAt)
         if (existingReceipts.any { existing ->
                 existing.currencyCode == currency.currencyCode &&
                     existing.amountMinor == amountMinor &&
-                    Instant.ofEpochMilli(existing.occurredAt).atZone(zoneId).toLocalDate() == occurredDate &&
+                    WallClock.date(existing.occurredAt) == occurredDate &&
                     extracted.checkNumber.isNotBlank() &&
                     normalizedCheck(existing.checkNumber) == normalizedCheck(extracted.checkNumber)
             }
@@ -111,7 +108,6 @@ object BatchReceiptExtractionMapper {
     private fun parseOccurredAt(
         extracted: ExtractedReceipt,
         fallback: Long,
-        zoneId: ZoneId,
         reasons: MutableList<String>,
     ): Long {
         val date = when {
@@ -134,7 +130,7 @@ object BatchReceiptExtractionMapper {
                 reasons += BatchReceiptReviewReason.TIME_INVALID
             }
         }
-        return date.atTime(time).atZone(zoneId).toInstant().toEpochMilli()
+        return WallClock.toMillis(date.atTime(time))
     }
 
     private fun hasAmbiguousCandidate(extracted: ExtractedReceipt): Boolean =

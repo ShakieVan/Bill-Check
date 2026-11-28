@@ -3,7 +3,6 @@ package de.shakie.billcheck.domain
 import de.shakie.billcheck.data.ReceiptEntity
 import de.shakie.billcheck.data.TripCurrencyEntity
 import java.time.Instant
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,7 +20,6 @@ class BatchReceiptExtractionMapperTest {
             currencies = currencies,
             fallbackOccurredAt = 0,
             existingReceipts = emptyList(),
-            zoneId = ZoneId.of("UTC"),
         )
 
         assertEquals("Sultana", draft.location)
@@ -39,7 +37,6 @@ class BatchReceiptExtractionMapperTest {
             currencies = currencies,
             fallbackOccurredAt = 1234,
             existingReceipts = emptyList(),
-            zoneId = ZoneId.of("UTC"),
         )
 
         assertEquals("EGP", draft.currency.currencyCode)
@@ -70,7 +67,6 @@ class BatchReceiptExtractionMapperTest {
             currencies = currencies,
             fallbackOccurredAt = 0,
             existingReceipts = listOf(existing),
-            zoneId = ZoneId.of("UTC"),
         )
 
         assertTrue(draft.reviewReasons.contains(BatchReceiptReviewReason.TOTAL_PLAUSIBILITY))
@@ -85,7 +81,6 @@ class BatchReceiptExtractionMapperTest {
             currencies = currencies,
             fallbackOccurredAt = 0,
             existingReceipts = emptyList(),
-            zoneId = ZoneId.of("UTC"),
         )
     }
 

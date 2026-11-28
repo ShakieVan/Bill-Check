@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import de.shakie.billcheck.domain.WallClock
+import java.time.ZoneId
 
 @Database(
     entities = [
@@ -18,7 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         StatementLineEntity::class,
         ReceiptMatchEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class BillCheckDatabase : RoomDatabase() {
@@ -39,6 +41,7 @@ abstract class BillCheckDatabase : RoomDatabase() {
                     MIGRATION_5_6,
                     MIGRATION_6_7,
                     MIGRATION_7_8,
+                    MIGRATION_8_9,
                 )
                 .build()
 
@@ -200,5 +203,40 @@ abstract class BillCheckDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Receipt and statement dates used to be instants of the zone the phone was in at
+         * entry, so they shifted when the phone travelled. They become wall-clock values, see
+         * [WallClock]. The zone at entry was never stored: receipts keep the day and time they
+         * show on this device at the moment of the update, statement dates snap to the nearest
+         * midnight because they never carried a time.
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) =
+                migrateDatesToWallClock(db, ZoneId.systemDefault())
+        }
+
+        internal fun migrateDatesToWallClock(db: SupportSQLiteDatabase, zoneId: ZoneId) {
+            convertDateColumn(db, "receipts", "occurredAt") { WallClock.fromInstant(it, zoneId) }
+            convertDateColumn(db, "statement_lines", "occurredOn") {
+                WallClock.fromLegacyStatementDate(it, zoneId)
+            }
+        }
+
+        private fun convertDateColumn(
+            db: SupportSQLiteDatabase,
+            table: String,
+            column: String,
+            convert: (Long) -> Long,
+        ) {
+            val converted = mutableListOf<Pair<String, Long>>()
+            db.query("SELECT id, $column FROM $table WHERE $column IS NOT NULL").use { cursor ->
+                while (cursor.moveToNext()) {
+                    converted += cursor.getString(0) to convert(cursor.getLong(1))
+                }
+            }
+            converted.forEach { (id, value) ->
+                db.execSQL("UPDATE $table SET $column = ? WHERE id = ?", arrayOf<Any>(value, id))
+            }
+        }
     }
 }

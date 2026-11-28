@@ -1,10 +1,12 @@
 package de.shakie.billcheck.data
 
-import java.time.Instant
-import java.time.ZoneId
+import de.shakie.billcheck.domain.WallClock
 import java.time.format.DateTimeFormatter
 
 object CsvTransferCodec {
+    private const val CSV_VERSION = "3"
+    private const val LEGACY_INSTANT_CSV_VERSION = "2"
+
     private val columns = listOf(
         "recordType", "tripId", "tripName", "homeCurrency", "currencyRate", "exchangeRateMode", "isDefaultCurrency",
         "defaultTipMinor", "defaultTipCurrency", "defaultTipSelected", "createdAt", "receiptId", "occurredAt", "date",
@@ -17,7 +19,7 @@ object CsvTransferCodec {
 
     fun encode(value: TransferPackage): String = buildString {
         append('\uFEFF')
-        appendRow(listOf("Bill Check", "CSV", "2"))
+        appendRow(listOf("Bill Check", "CSV", CSV_VERSION))
         appendRow(columns)
         value.trips.forEach { trip ->
             appendRecord("TRIP", trip = trip)
@@ -34,7 +36,11 @@ object CsvTransferCodec {
 
     fun decode(text: String): TransferPackage {
         val rows = parseRows(text.removePrefix("\uFEFF"))
-        require(rows.firstOrNull()?.take(3) == listOf("Bill Check", "CSV", "2")) {
+        val marker = rows.firstOrNull()?.take(3).orEmpty()
+        require(
+            marker.take(2) == listOf("Bill Check", "CSV") &&
+                marker.getOrNull(2) in setOf(LEGACY_INSTANT_CSV_VERSION, CSV_VERSION),
+        ) {
             "Unsupported Bill Check CSV"
         }
         val header = rows.getOrNull(1).orEmpty()
@@ -135,7 +141,13 @@ object CsvTransferCodec {
             )
         }
         require(trips.isNotEmpty()) { "CSV contains no trips" }
-        return TransferPackage(exportedAt = System.currentTimeMillis(), trips = trips)
+        val decoded = TransferPackage(exportedAt = System.currentTimeMillis(), trips = trips)
+        // Version 2 stored receipt and statement dates as instants, see WallClock.
+        return if (marker[2] == LEGACY_INSTANT_CSV_VERSION) {
+            decoded.withLegacyInstantsAsWallClock()
+        } else {
+            decoded
+        }
     }
 
     private fun StringBuilder.appendRecord(
@@ -200,7 +212,7 @@ object CsvTransferCodec {
     }
 
     private fun formatDate(value: Long?): String = value?.let {
-        DateTimeFormatter.ISO_LOCAL_DATE.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
+        DateTimeFormatter.ISO_LOCAL_DATE.format(WallClock.date(it))
     }.orEmpty()
 
     private fun parseRows(text: String): List<List<String>> {

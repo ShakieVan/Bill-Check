@@ -1,7 +1,6 @@
 package de.shakie.billcheck.domain
 
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeParseException
 import java.util.Locale
 
@@ -35,7 +34,6 @@ object StatementExtractionValidator {
     fun validate(
         extracted: ExtractedStatement,
         fallbackCurrencyCode: String,
-        zoneId: ZoneId = ZoneId.systemDefault(),
     ): ValidatedExtractedStatement {
         val problems = mutableListOf<String>()
         val fallbackCurrency = normalizeCurrency(fallbackCurrencyCode).also {
@@ -71,7 +69,7 @@ object StatementExtractionValidator {
                     if (sourceDate != null) problems += "$prefix has an unclassified printed date"
                     null
                 }
-                else -> parseIsoDate(line.occurredOn, zoneId).also {
+                else -> parseIsoDate(line.occurredOn).also {
                     if (it == null) problems += "$prefix has an invalid ISO date: ${line.occurredOn.take(40)}"
                 }
             }
@@ -120,8 +118,8 @@ object StatementExtractionValidator {
     private fun normalizeCurrency(value: String): String? = value.trim().uppercase(Locale.ROOT)
         .takeIf(supportedCurrencies::contains)
 
-    private fun parseIsoDate(value: String, zoneId: ZoneId): Long? = try {
-        LocalDate.parse(value.trim()).atStartOfDay(zoneId).toInstant().toEpochMilli()
+    private fun parseIsoDate(value: String): Long? = try {
+        WallClock.toMillis(LocalDate.parse(value.trim()))
     } catch (_: DateTimeParseException) {
         null
     }

@@ -1,6 +1,7 @@
 package de.shakie.billcheck.data
 
 import de.shakie.billcheck.domain.MoneyCalculator
+import de.shakie.billcheck.domain.WallClock
 import de.shakie.billcheck.domain.CurrencyAmount
 import de.shakie.billcheck.domain.CurrencyCatalog
 import de.shakie.billcheck.domain.RankedReceiptCandidate
@@ -134,7 +135,7 @@ class BillCheckRepository(database: BillCheckDatabase) {
         tipExchangeRateSnapshot: String,
         items: List<NewReceiptItem> = emptyList(),
         imageUri: String? = null,
-        occurredAt: Long = System.currentTimeMillis(),
+        occurredAt: Long = WallClock.now(),
         reviewState: String = ReceiptReviewState.CONFIRMED,
         receiptId: String = UUID.randomUUID().toString(),
     ): ReceiptEntity {

@@ -2,8 +2,6 @@ package de.shakie.billcheck.domain
 
 import de.shakie.billcheck.data.ReceiptEntity
 import de.shakie.billcheck.data.ReconciliationWithLines
-import java.time.Instant
-import java.time.ZoneId
 
 enum class ReconciliationCoverage {
     EMPTY,
@@ -50,9 +48,8 @@ object ReconciliationNarrator {
             .mapTo(mutableSetOf()) { it.receiptId }
         val matchedLineCount = reconciliation.lines.count { it.matches.isNotEmpty() }
         val statementDates = reconciliation.lines.mapNotNull { it.line.occurredOn }
-        val zone = ZoneId.systemDefault()
-        val minDate = statementDates.minOrNull()?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-        val maxDate = statementDates.maxOrNull()?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+        val minDate = statementDates.minOrNull()?.let(WallClock::date)
+        val maxDate = statementDates.maxOrNull()?.let(WallClock::date)
 
         val statementIssues = reconciliation.lines
             .filter { it.matches.isEmpty() && !it.line.acceptedWithoutReceipt }
@@ -65,7 +62,7 @@ object ReconciliationNarrator {
                 )
             }
         val receiptIssues = receipts.filter { it.id !in matchedReceiptIds }.map { receipt ->
-            val receiptDate = Instant.ofEpochMilli(receipt.occurredAt).atZone(zone).toLocalDate()
+            val receiptDate = WallClock.date(receipt.occurredAt)
             val outsideRange = minDate != null && maxDate != null &&
                 (receiptDate < minDate || receiptDate > maxDate)
             ReconciliationNarrativeIssue(

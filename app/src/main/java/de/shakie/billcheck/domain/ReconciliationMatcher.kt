@@ -4,8 +4,6 @@ import de.shakie.billcheck.data.ReceiptEntity
 import de.shakie.billcheck.data.StatementLineEntity
 import java.text.Normalizer
 import java.math.BigInteger
-import java.time.Instant
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -187,9 +185,8 @@ object ReconciliationMatcher {
 
     internal fun dateDistanceDays(first: Long?, second: Long): Long? {
         if (first == null) return null
-        val zone = ZoneId.systemDefault()
-        val firstDate = Instant.ofEpochMilli(first).atZone(zone).toLocalDate()
-        val secondDate = Instant.ofEpochMilli(second).atZone(zone).toLocalDate()
+        val firstDate = WallClock.date(first)
+        val secondDate = WallClock.date(second)
         return kotlin.math.abs(ChronoUnit.DAYS.between(firstDate, secondDate))
     }
 

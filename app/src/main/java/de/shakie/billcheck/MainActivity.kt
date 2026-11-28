@@ -146,6 +146,7 @@ import de.shakie.billcheck.data.TripCurrencyEntity
 import de.shakie.billcheck.data.TripCurrencyInput
 import de.shakie.billcheck.data.HybridOcrPageBuilder
 import de.shakie.billcheck.domain.MoneyCalculator
+import de.shakie.billcheck.domain.WallClock
 import de.shakie.billcheck.domain.AiSuggestionCertainty
 import de.shakie.billcheck.domain.ExtractedItem
 import de.shakie.billcheck.domain.ExtractedFieldSuggestions
@@ -4640,13 +4641,10 @@ private fun amountInputPlaceholder(currencyCode: String): String {
 
 private val editorDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.uuuu")
 
-private fun formatEditorDate(epochMillis: Long): String = Instant.ofEpochMilli(epochMillis)
-    .atZone(ZoneId.systemDefault())
-    .toLocalDate()
+private fun formatEditorDate(epochMillis: Long): String = WallClock.date(epochMillis)
     .format(editorDateFormatter)
 
-private fun formatEditorTime(epochMillis: Long): String = Instant.ofEpochMilli(epochMillis)
-    .atZone(ZoneId.systemDefault())
+private fun formatEditorTime(epochMillis: Long): String = WallClock.dateTime(epochMillis)
     .toLocalTime()
     .format(DateTimeFormatter.ofPattern("HH:mm"))
 
@@ -4667,8 +4665,7 @@ private fun formatMinor(minor: Long, currencyCode: String): String =
 
 private fun formatDate(epochMillis: Long): String = DateTimeFormatter
     .ofPattern("dd.MM., HH:mm", Locale.getDefault())
-    .withZone(ZoneId.systemDefault())
-    .format(Instant.ofEpochMilli(epochMillis))
+    .format(WallClock.dateTime(epochMillis))
 
 private fun formatRateDate(epochMillis: Long): String = DateTimeFormatter
     .ofPattern("dd.MM.yyyy, HH:mm", Locale.getDefault())

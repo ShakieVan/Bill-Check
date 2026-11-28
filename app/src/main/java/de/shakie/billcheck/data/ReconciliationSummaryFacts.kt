@@ -1,8 +1,7 @@
 package de.shakie.billcheck.data
 
 import de.shakie.billcheck.domain.VerifiedReconciliationReport
-import java.time.Instant
-import java.time.ZoneId
+import de.shakie.billcheck.domain.WallClock
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.json.JSONArray
@@ -12,9 +11,7 @@ import org.json.JSONObject
  * Converts locally verified reconciliation facts into the representation shown to a language
  * model. Dates are deliberately formatted here instead of asking the model to interpret epochs.
  */
-internal fun VerifiedReconciliationReport.toSummaryFactsJson(
-    zoneId: ZoneId = ZoneId.systemDefault(),
-): JSONObject = JSONObject().apply {
+internal fun VerifiedReconciliationReport.toSummaryFactsJson(): JSONObject = JSONObject().apply {
     val dateFormatter = if (languageCode.lowercase(Locale.ROOT) == "de") {
         DateTimeFormatter.ofPattern("dd.MM.uuuu", Locale.GERMAN)
     } else {
@@ -40,9 +37,7 @@ internal fun VerifiedReconciliationReport.toSummaryFactsJson(
                 put(
                     "occurredOn",
                     entry.occurredAt?.let { timestamp ->
-                        Instant.ofEpochMilli(timestamp)
-                            .atZone(zoneId)
-                            .toLocalDate()
+                        WallClock.date(timestamp)
                             .format(dateFormatter)
                     } ?: JSONObject.NULL,
                 )

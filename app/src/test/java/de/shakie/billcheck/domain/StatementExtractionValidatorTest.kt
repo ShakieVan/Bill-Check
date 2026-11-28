@@ -1,6 +1,5 @@
 package de.shakie.billcheck.domain
 
-import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -18,7 +17,6 @@ class StatementExtractionValidatorTest {
                 lines = listOf(line(amount = "313.32", check = "0015512")),
             ),
             fallbackCurrencyCode = "EGP",
-            zoneId = ZoneOffset.UTC,
         )
 
         assertEquals(740_420L, validated.declaredTotalMinor)
@@ -38,7 +36,6 @@ class StatementExtractionValidatorTest {
                         lines = listOf(line(amount = "313.32"), line(amount = value)),
                     ),
                     "EGP",
-                    ZoneOffset.UTC,
                 )
             }
             assertTrue(error.problems.any { it.contains("Line 2") })
@@ -60,7 +57,6 @@ class StatementExtractionValidatorTest {
                 ),
             ),
             "EGP",
-            ZoneOffset.UTC,
         )
 
         assertNull(validated.lines.single().occurredOn)
@@ -77,7 +73,6 @@ class StatementExtractionValidatorTest {
                     lines = listOf(line(amount = "1.00", normalizedDate = "2025-02-31")),
                 ),
                 "EGP",
-                ZoneOffset.UTC,
             )
         }
     }

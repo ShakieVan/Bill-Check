@@ -685,3 +685,18 @@
   Schutz parallel bearbeiteter Werte behandeln die Uhrzeit unabhängig vom
   Datum. JVM- und Compose-Regressionstests decken Speicherung, Validierung und
   den KI-Review-Pfad ab.
+
+## 28.11.2026 – Codedurchsicht: Zuordnung ohne Checknummer, zeitzonenfeste Daten
+
+- Eine leere Checknummer wurde zu `0` normalisiert; zwei Einträge ohne Nummer
+  galten dadurch als identisch und wurden bei gleichem Betrag automatisch als
+  korrekt zugeordnet. Eine fehlende Nummer bleibt jetzt leer. Paare ohne
+  Checknummer werden nur bei gleichem Betrag, gleicher Währung und gleichem
+  Kalendertag verbunden, und erst nach allen Einträgen mit Checknummer.
+- Beleg- und Rechnungsdaten sind jetzt Wanduhrzeit statt Instant in der
+  Gerätezeitzone (`domain/WallClock.kt`, Datenbankversion 9, Formatversion 3
+  für `.billcheck` und CSV). Details und die Umstellung alter Daten stehen in
+  `decisions/wall-clock-dates.md`.
+- Fehlschlag, der vermieden wurde: Die Erfassungszeitzone lässt sich aus alten
+  Daten nicht zurückgewinnen. Für Belege mit echter Uhrzeit gibt es deshalb
+  keine automatische Korrektur, nur für die zeitlosen Rechnungsdaten.

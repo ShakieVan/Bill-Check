@@ -8,7 +8,7 @@ import de.shakie.billcheck.domain.ExtractedStatementLine
 import de.shakie.billcheck.domain.ReconciliationStatus
 import de.shakie.billcheck.domain.StatementTotalCheck
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -249,7 +249,7 @@ class UtopiaReconciliationEndToEndTest {
     }
 
     private fun date(value: String): Long = LocalDate.parse(value)
-        .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
     private data class Row(val date: String, val description: String, val check: String, val amount: String)
 

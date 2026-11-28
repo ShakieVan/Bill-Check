@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
-import java.time.ZoneId
+import java.time.ZoneOffset
 
 class MainViewModelTest {
     @Test
@@ -67,7 +67,7 @@ class MainViewModelTest {
         assertEquals(
             "2024-12-26",
             Instant.ofEpochMilli(requireNotNull(localized))
-                .atZone(ZoneId.systemDefault())
+                .atZone(ZoneOffset.UTC)
                 .toLocalDate()
                 .toString(),
         )
@@ -79,9 +79,9 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `receipt date and time are stored in the same local timestamp`() {
+    fun `receipt date and time are stored as zone independent wall clock`() {
         val occurredAt = MainViewModel.parseReceiptDateTime("26.12.2024", "19:42")
-        val local = Instant.ofEpochMilli(requireNotNull(occurredAt)).atZone(ZoneId.systemDefault())
+        val local = Instant.ofEpochMilli(requireNotNull(occurredAt)).atZone(ZoneOffset.UTC)
 
         assertEquals("2024-12-26", local.toLocalDate().toString())
         assertEquals("19:42", local.toLocalTime().toString())
