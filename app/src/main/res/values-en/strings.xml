@@ -46,7 +46,6 @@
     <string name="close">Close</string>
     <string name="close_image_review">Cancel</string>
     <string name="receipt_image">Receipt image</string>
-    <string name="edit">Edit</string>
     <string name="no_image_linked">No image is linked to this receipt yet.</string>
     <string name="analyze_image">Analyze image</string>
     <string name="image_analysis">Image analysis</string>
@@ -111,7 +110,6 @@
     <string name="item_sum_used_as_total">The item total %1$s will be used as the receipt total.</string>
     <string name="item_sum_matches">Item total matches: %1$s</string>
     <string name="item_sum_differs">Item total %1$s · difference %2$s</string>
-    <string name="add_default_tip">Add default tip</string>
     <string name="delete_receipt">Delete receipt</string>
     <string name="delete_receipt_confirm">Really delete “%1$s”? The original image in the “Bill Check” gallery album will be kept.</string>
     <string name="invalid_amount">Enter a valid positive amount.</string>
@@ -124,7 +122,6 @@
     <string name="statement_lines">Statement lines</string>
     <string name="chronological_reconciliation">Chronological review</string>
     <string name="no_reconciliation_entries">No statement or receipt entries yet.</string>
-    <string name="reconciliation_summary">Summary</string>
     <string name="summary_statement_total">Statement total</string>
     <string name="summary_matched_receipt_total">Matched receipt total</string>
     <string name="summary_unmatched_receipts">Unmatched receipts</string>
@@ -208,7 +205,7 @@
     <string name="ai_recognition">AI image recognition</string>
     <string name="ai_provider">Provider</string>
     <string name="gemini">Google Gemini</string>
-    <string name="local_ai_provider">Private Qwen server</string>
+    <string name="local_ai_provider">Own AI server</string>
     <string name="gemini_configuration">Gemini configuration</string>
     <string name="gemini_api_key">Gemini API key</string>
     <string name="api_key_saved">An API key is securely stored on this device.</string>
@@ -383,4 +380,14 @@
     <string name="pick_date">Pick date</string>
     <string name="pick_time">Pick time</string>
     <string name="edit_image">Change image</string>
+    <string name="difference_none">Statement and receipts match.</string>
+    <string name="difference_hotel_more">The hotel charges %1$s more than your receipts.</string>
+    <string name="difference_receipts_more">Your receipts are %1$s above the statement.</string>
+    <string name="difference_hotel_more_approx">The hotel charges about %1$s more than your receipts.</string>
+    <string name="difference_receipts_more_approx">Your receipts are about %1$s above the statement.</string>
+    <string name="difference_mixed">Difference: %1$s</string>
+    <string name="filter_open_only">Only issues (%1$d)</string>
+    <string name="statement_line_deleted">Statement line deleted</string>
+    <string name="reconciliation_reset_done">Assignments reset</string>
+    <string name="undo">Undo</string>
 </resources>

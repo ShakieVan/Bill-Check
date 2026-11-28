@@ -166,6 +166,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val appUpdate = _appUpdate.asStateFlow()
     private var updateDownloadJob: Job? = null
     private var aiExtractionJob: Job? = null
+    private var reconciliationUndo: ReconciliationUndo? = null
+    private var reconciliationChangeJob: Job? = null
     private var batchReceiptJob: Job? = null
     private val aiRequestMutex = Mutex()
     private val currencyPreferences = MutableStateFlow(
@@ -1122,7 +1124,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteStatementLine(line: StatementLineEntity) {
-        viewModelScope.launch { repository.deleteStatementLine(line) }
+        val related = uiState.value.reconciliations.firstOrNull { it.reconciliation.id == line.reconciliationId }
+        reconciliationUndo = ReconciliationUndo(
+            reconciliationId = line.reconciliationId,
+            lines = listOf(line),
+            matches = related?.lines?.firstOrNull { it.line.id == line.id }?.matches.orEmpty(),
+            analysisSummary = related?.reconciliation?.analysisSummary,
+            analysisUpdatedAt = related?.reconciliation?.analysisUpdatedAt,
+            replaceExistingMatches = false,
+        )
+        reconciliationChangeJob = viewModelScope.launch { repository.deleteStatementLine(line) }
+    }
+
+    /** Takes back the last statement line delete or assignment reset. */
+    fun undoReconciliationChange() {
+        val undo = reconciliationUndo ?: return
+        reconciliationUndo = null
+        val change = reconciliationChangeJob
+        viewModelScope.launch {
+            change?.join()
+            repository.restoreStatementLines(
+                reconciliationId = undo.reconciliationId,
+                lines = undo.lines,
+                matches = undo.matches,
+                analysisSummary = undo.analysisSummary,
+                analysisUpdatedAt = undo.analysisUpdatedAt,
+                replaceExistingMatches = undo.replaceExistingMatches,
+            )
+        }
     }
 
     fun setStatementLineAccepted(line: StatementLineEntity, accepted: Boolean) {
@@ -1184,7 +1213,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun resetReconciliation(reconciliation: ReconciliationWithLines) {
-        viewModelScope.launch { repository.resetReconciliation(reconciliation) }
+        reconciliationUndo = ReconciliationUndo(
+            reconciliationId = reconciliation.reconciliation.id,
+            lines = reconciliation.lines.map { it.line },
+            matches = reconciliation.lines.flatMap { it.matches },
+            analysisSummary = reconciliation.reconciliation.analysisSummary,
+            analysisUpdatedAt = reconciliation.reconciliation.analysisUpdatedAt,
+            replaceExistingMatches = true,
+        )
+        reconciliationChangeJob = viewModelScope.launch { repository.resetReconciliation(reconciliation) }
     }
 
     fun deleteReconciliation(reconciliationId: String) {
@@ -1372,6 +1409,15 @@ sealed interface AiTranscriptState {
     ) : AiTranscriptState
     data class Error(val imageUri: String, val message: String) : AiTranscriptState
 }
+
+private data class ReconciliationUndo(
+    val reconciliationId: String,
+    val lines: List<StatementLineEntity>,
+    val matches: List<de.shakie.billcheck.data.ReceiptMatchEntity>,
+    val analysisSummary: String?,
+    val analysisUpdatedAt: Long?,
+    val replaceExistingMatches: Boolean,
+)
 
 private data class AiRuntime(
     val provider: AiExtractionProvider,

@@ -732,3 +732,28 @@ manuellen Durchsicht. Anschließend liefen Build, alle JVM-Tests und Lint.
 - Bewusst behalten: Datenbankspalten (`imageStorageMode`, `matchedManually`,
   KI-Vorschlagsspalten älterer Stände), deren Anzeige für importierte Altdaten
   und `bill_check_v7.html`, das die README als fachliche Referenz führt.
+
+## 28.11.2026 – Bedienung überarbeitet
+
+- Startseite: Reiter „Belege | Abgleich“, kompakter Kopf, schwebender
+  Kamera-Knopf mit Menü für die übrigen Erfassungsarten. Der Abgleich ist
+  dadurch ein normaler Bildschirm; Rückgängig-Hinweise erscheinen im
+  gemeinsamen Scaffold.
+- Schnellerfassung: automatische Auswertung nach „Bild verwenden“, „Später
+  auswerten“ über die Stapel-Warteschlange, abbrechbare Auswertung.
+- Belegeditor: Vollbild mit festem Bildkopf, Datums- und Uhrzeitauswahl,
+  tolerante Eingabe (`MainViewModel.parseFlexibleDate/Time`), Beträge über
+  `CurrencyAmount.formatInputMinor`, Trinkgeld als Betrag je Beleg.
+- Abgleich: Differenzsatz (`ReconciliationAuditor.chargedBeyondReceipts`),
+  Filter auf Auffälligkeiten, Antippen öffnet die Zuordnung, Foto des
+  Rechnungsbilds, Rückgängig für Zeile löschen und Zurücksetzen
+  (`BillCheckDao.restoreStatementLines`).
+- Einstellungen zeigen nur den gewählten KI-Anbieter; Statusfarben haben im
+  hellen und dunklen Modus eigene, kontrastreiche Töne.
+- Gefundener Nebenfehler: Ein abgebrochener Rechnungsbild-Dialog ließ die
+  Rechnung als Ziel stehen; das nächste Belegfoto wäre als Rechnungsbild
+  gespeichert worden. Jeder Erfassungsweg setzt das Ziel jetzt ausdrücklich.
+- Im Emulator geprüft: Startseite, Menü, Editor mit Datum/Uhrzeit/Trinkgeld,
+  Abgleich mit Differenz, Filter, Zuordnung per Antippen, Löschen und
+  Zurücksetzen mit Rückgängig, Einstellungen und dunkler Modus.
+

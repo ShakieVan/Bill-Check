@@ -14,6 +14,30 @@ import org.junit.Test
 
 class ReconciliationAuditTest {
     @Test
+    fun `difference counts open charges against receipts inside the statement period`() {
+        val matched = receipt("matched", "1", 1_000, date("2026-08-10"))
+        val unmatchedInside = receipt("inside", "2", 300, date("2026-08-11"))
+        val afterStatement = receipt("after", "3", 5_000, date("2026-08-20"))
+        val known = line("9", 900, date("2026-08-12"))
+        val reconciliation = ReconciliationWithLines(
+            ReconciliationEntity("r", "trip", "Interim", null, 0),
+            listOf(
+                line("1", 1_200, date("2026-08-10"), matchedReceiptId = matched.id),
+                line("7", 700, date("2026-08-12")),
+                known.copy(line = known.line.copy(acceptedWithoutReceipt = true)),
+            ),
+        )
+
+        val difference = ReconciliationAuditor.chargedBeyondReceipts(
+            reconciliation,
+            listOf(matched, unmatchedInside, afterStatement),
+        )
+
+        // 1200 + 700 charged (900 accepted) minus 1000 + 300 inside the period
+        assertEquals(BigInteger.valueOf(600), difference["EGP"])
+    }
+
+    @Test
     fun `one of eleven utopia lines cannot masquerade as complete`() {
         val reconciliation = reconciliation(
             declaredTotal = 740_420,

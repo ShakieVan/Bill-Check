@@ -414,6 +414,22 @@ class BillCheckRepository(database: BillCheckDatabase) {
         dao.clearReconciliationAnalysis(existing.reconciliationId)
     }
 
+    suspend fun restoreStatementLines(
+        reconciliationId: String,
+        lines: List<StatementLineEntity>,
+        matches: List<ReceiptMatchEntity>,
+        analysisSummary: String?,
+        analysisUpdatedAt: Long?,
+        replaceExistingMatches: Boolean,
+    ) = dao.restoreStatementLines(
+        reconciliationId,
+        lines,
+        matches,
+        analysisSummary,
+        analysisUpdatedAt,
+        replaceExistingMatches,
+    )
+
     suspend fun deleteStatementLine(line: StatementLineEntity) {
         dao.deleteStatementLine(line)
         dao.clearReconciliationAnalysis(line.reconciliationId)

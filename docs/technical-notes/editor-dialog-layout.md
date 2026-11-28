@@ -21,6 +21,13 @@ Feldfläche auch bei sichtbarer Bildschirmtastatur unabhängig vom gerade
 fokussierten Feld vollständig gescrollt werden. Reise- und Belegeditor teilen
 sich diese Implementierung.
 
+`ScrollableEditorDialog` liegt in `ui/EditorDialog.kt`. Mit `fullScreen = true`
+füllt der Editor den Bildschirm (Belegeditor); ein optionaler `header` steht
+fest zwischen Titel und Feldfläche. Der Belegeditor zeigt dort das Belegbild,
+dessen Höhe sich nach der verfügbaren Höhe richtet und deshalb mit geöffneter
+Tastatur schrumpft, statt die Felder zu verdrängen. Auch der Rechnungszeilen-
+Editor nutzt diesen Aufbau.
+
 Kurze Hinweis-, Auswahl- oder Bestätigungsdialoge ohne Texteingaben dürfen
 weiterhin `AlertDialog` verwenden. Neue Formulare sollen dagegen die
 gemeinsame Editor-Komponente erweitern, statt eine eigene Dialogstruktur zu

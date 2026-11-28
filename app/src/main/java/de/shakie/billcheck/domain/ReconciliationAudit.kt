@@ -115,6 +115,34 @@ object ReconciliationAuditor {
         )
     }
 
+    /**
+     * What the hotel charges beyond the receipts, per currency; positive means the hotel charges
+     * more. Lines accepted as known are left out. Receipts count when they are linked to this
+     * statement or, when the statement has dates, fall inside its date range, so an interim
+     * statement is not compared with receipts from after its end.
+     */
+    fun chargedBeyondReceipts(
+        reconciliation: ReconciliationWithLines,
+        receipts: List<ReceiptEntity>,
+    ): Map<String, BigInteger> {
+        val matchedIds = reconciliation.lines.flatMap { it.matches }.mapTo(mutableSetOf()) { it.receiptId }
+        val dates = reconciliation.lines.mapNotNull { related -> related.line.occurredOn?.let(WallClock::date) }
+        val first = dates.minOrNull()
+        val last = dates.maxOrNull()
+        val receiptsInScope = receipts.filter { receipt ->
+            receipt.id in matchedIds || first == null || last == null ||
+                WallClock.date(receipt.occurredAt) in first..last
+        }
+        val charged = totalsByCurrency(
+            reconciliation.lines.filterNot { it.line.acceptedWithoutReceipt }
+                .map { it.line.currencyCode to it.line.amountMinor },
+        )
+        val covered = totalsByCurrency(receiptsInScope.map { it.currencyCode to it.amountMinor })
+        return (charged.keys + covered.keys).associateWith { currency ->
+            (charged[currency] ?: BigInteger.ZERO).subtract(covered[currency] ?: BigInteger.ZERO)
+        }
+    }
+
     private fun totalsByCurrency(values: List<Pair<String, Long>>): Map<String, BigInteger> = values
         .groupBy { it.first.uppercase() }
         .mapValues { (_, entries) ->

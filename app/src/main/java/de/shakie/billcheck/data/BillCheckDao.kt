@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import de.shakie.billcheck.domain.ReconciliationStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -277,6 +278,39 @@ interface BillCheckDao {
 
     @Delete
     suspend fun deleteStatementLine(line: StatementLineEntity)
+
+    @Query("SELECT * FROM statement_lines WHERE id = :lineId")
+    suspend fun getStatementLine(lineId: String): StatementLineEntity?
+
+    /**
+     * Restores lines, their receipt links and the analysis marker as they were before a delete or
+     * reset. A receipt that was linked elsewhere in the meantime keeps that link; its line then
+     * stays open instead of silently taking the receipt back.
+     */
+    @Transaction
+    suspend fun restoreStatementLines(
+        reconciliationId: String,
+        lines: List<StatementLineEntity>,
+        matches: List<ReceiptMatchEntity>,
+        analysisSummary: String?,
+        analysisUpdatedAt: Long?,
+        replaceExistingMatches: Boolean,
+    ) {
+        if (replaceExistingMatches) resetMatches(reconciliationId)
+        lines.forEach { line ->
+            if (getStatementLine(line.id) == null) insertStatementLine(line) else updateStatementLine(line)
+        }
+        matches.forEach { match ->
+            try {
+                insertReceiptMatch(match)
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                lines.firstOrNull { it.id == match.statementLineId }?.let { line ->
+                    updateStatementLine(line.copy(status = ReconciliationStatus.NOT_FOUND))
+                }
+            }
+        }
+        updateReconciliationAnalysis(reconciliationId, analysisSummary, analysisUpdatedAt)
+    }
 
     @Query("UPDATE reconciliations SET title = :title, statementImageUri = :imageUri WHERE id = :reconciliationId")
     suspend fun updateReconciliation(reconciliationId: String, title: String, imageUri: String?)

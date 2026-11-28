@@ -37,7 +37,7 @@ class BatchReceiptUiTest {
             }
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        compose.onNodeWithText(context.getString(R.string.take_photo)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.take_photo)).performClick()
         compose.onNodeWithText(context.getString(R.string.manual_entry)).assertDoesNotExist()
         compose.onNodeWithContentDescription(context.getString(R.string.more_capture_options))
             .performClick()

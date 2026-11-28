@@ -46,7 +46,6 @@
     <string name="close">Schließen</string>
     <string name="close_image_review">Abbrechen</string>
     <string name="receipt_image">Belegbild</string>
-    <string name="edit">Bearbeiten</string>
     <string name="no_image_linked">Noch kein Bild mit diesem Beleg verknüpft.</string>
     <string name="analyze_image">Bild auswerten</string>
     <string name="image_analysis">Bildauswertung</string>
@@ -111,7 +110,6 @@
     <string name="item_sum_used_as_total">Postensumme %1$s wird als Gesamtbetrag übernommen.</string>
     <string name="item_sum_matches">Postensumme stimmt: %1$s</string>
     <string name="item_sum_differs">Postensumme %1$s · Differenz %2$s</string>
-    <string name="add_default_tip">Standard-Trinkgeld hinzufügen</string>
     <string name="delete_receipt">Beleg löschen</string>
     <string name="delete_receipt_confirm">„%1$s“ wirklich löschen? Das Originalbild im Galeriealbum „Bill Check“ bleibt erhalten.</string>
     <string name="invalid_amount">Bitte einen gültigen positiven Betrag eingeben.</string>
@@ -124,7 +122,6 @@
     <string name="statement_lines">Rechnungszeilen</string>
     <string name="chronological_reconciliation">Chronologische Prüfung</string>
     <string name="no_reconciliation_entries">Noch keine Rechnungs- oder Belegeinträge vorhanden.</string>
-    <string name="reconciliation_summary">Zusammenfassung</string>
     <string name="summary_statement_total">Rechnungssumme</string>
     <string name="summary_matched_receipt_total">Zugeordnete Belegsumme</string>
     <string name="summary_unmatched_receipts">Nicht zugeordnete Belege</string>
@@ -208,7 +205,7 @@
     <string name="ai_recognition">KI-Bilderkennung</string>
     <string name="ai_provider">Anbieter</string>
     <string name="gemini">Google Gemini</string>
-    <string name="local_ai_provider">Privater Qwen-Server</string>
+    <string name="local_ai_provider">Eigener KI-Server</string>
     <string name="gemini_configuration">Gemini-Konfiguration</string>
     <string name="gemini_api_key">Gemini API-Key</string>
     <string name="api_key_saved">API-Key ist sicher auf diesem Gerät gespeichert.</string>
@@ -383,4 +380,14 @@
     <string name="pick_date">Datum auswählen</string>
     <string name="pick_time">Uhrzeit auswählen</string>
     <string name="edit_image">Bild ändern</string>
+    <string name="difference_none">Rechnung und Belege stimmen überein.</string>
+    <string name="difference_hotel_more">Das Hotel berechnet %1$s mehr als Deine Belege.</string>
+    <string name="difference_receipts_more">Deine Belege liegen %1$s über der Rechnung.</string>
+    <string name="difference_hotel_more_approx">Das Hotel berechnet ca. %1$s mehr als Deine Belege.</string>
+    <string name="difference_receipts_more_approx">Deine Belege liegen ca. %1$s über der Rechnung.</string>
+    <string name="difference_mixed">Abweichung: %1$s</string>
+    <string name="filter_open_only">Nur Auffälligkeiten (%1$d)</string>
+    <string name="statement_line_deleted">Rechnungszeile gelöscht</string>
+    <string name="reconciliation_reset_done">Zuordnungen zurückgesetzt</string>
+    <string name="undo">Rückgängig</string>
 </resources>

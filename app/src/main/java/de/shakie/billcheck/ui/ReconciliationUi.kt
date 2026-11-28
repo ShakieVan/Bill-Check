@@ -48,6 +48,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,11 +65,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -390,6 +393,13 @@ private fun ReconciliationDetails(
         compareBy<ReconciliationTimelineEntry> { it.occurredAt ?: Long.MAX_VALUE }
             .thenBy { it.key },
     )
+    val openCount = timeline.count { it.isOpen() }
+    var openOnly by rememberSaveable(reconciliation.reconciliation.id) { mutableStateOf(true) }
+    val shownTimeline = if (openOnly && openCount in 1 until timeline.size) {
+        timeline.filter { it.isOpen() }
+    } else {
+        timeline
+    }
     val running = analysisState is ReconciliationAnalysisState.Running &&
         analysisState.reconciliationId == reconciliation.reconciliation.id
     val nextStep = reconciliationNextStep(
@@ -484,10 +494,19 @@ private fun ReconciliationDetails(
                     }
                 }
             }
+            if (openCount in 1 until timeline.size) {
+                item {
+                    FilterChip(
+                        selected = openOnly,
+                        onClick = { openOnly = !openOnly },
+                        label = { Text(stringResource(R.string.filter_open_only, openCount)) },
+                    )
+                }
+            }
             if (timeline.isEmpty()) {
                 item { Text(stringResource(R.string.no_reconciliation_entries), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             } else {
-                items(timeline, key = { it.key }) { entry ->
+                items(shownTimeline, key = { it.key }) { entry ->
                     when (entry) {
                         is ReconciliationTimelineEntry.Statement -> {
                             val line = entry.related.line
@@ -524,6 +543,14 @@ private sealed interface ReconciliationTimelineEntry {
     val occurredAt: Long?
     val key: String
 
+    /** Needs attention: not confirmed, not accepted, or a receipt missing on the statement. */
+    fun isOpen(): Boolean = when (this) {
+        is Statement -> !related.line.acceptedWithoutReceipt &&
+            related.line.status != ReconciliationStatus.CORRECT &&
+            related.line.status != ReconciliationStatus.ACCEPTED
+        is ReceiptOnly -> true
+    }
+
     data class Statement(
         val related: StatementLineWithMatches,
         val matchedReceipt: ReceiptEntity?,
@@ -547,6 +574,7 @@ private fun ReconciliationSummaryCard(
     currencyRates: Map<String, String>,
 ) {
     val audit = ReconciliationAuditor.audit(reconciliation, receiptsForStatement)
+    val difference = ReconciliationAuditor.chargedBeyondReceipts(reconciliation, receiptsForStatement)
     val narrativeFacts = ReconciliationNarrator.facts(reconciliation, receiptsForStatement)
     val statementTotalText = formatSummaryTotals(audit.statementTotals)
         ?: stringResource(R.string.summary_no_amount)
@@ -580,14 +608,9 @@ private fun ReconciliationSummaryCard(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(R.string.reconciliation_summary),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+            if (reconciliation.lines.isNotEmpty()) {
+                DifferenceHeadline(difference, homeCurrencyCode, currencyRates)
+                Spacer(Modifier.height(4.dp))
             }
             Row(
                 modifier = Modifier.height(IntrinsicSize.Min),
@@ -642,6 +665,51 @@ private fun ReconciliationSummaryCard(
             )
         }
     }
+}
+
+/** One sentence: does the hotel charge more than the receipts, and by how much. */
+@Composable
+private fun DifferenceHeadline(
+    difference: Map<String, BigInteger>,
+    homeCurrencyCode: String,
+    currencyRates: Map<String, String>,
+) {
+    val nonZero = difference.filterValues { it.signum() != 0 }
+    val single = nonZero.entries.singleOrNull()
+    val converted = if (nonZero.size > 1) {
+        calculateHomeTotalMinor(nonZero, homeCurrencyCode, currencyRates)
+    } else {
+        null
+    }
+    val sign = single?.value?.signum() ?: converted?.let { java.lang.Long.signum(it) } ?: 0
+    val text = when {
+        nonZero.isEmpty() -> stringResource(R.string.difference_none)
+        single != null -> stringResource(
+            if (sign > 0) R.string.difference_hotel_more else R.string.difference_receipts_more,
+            formatBigMinor(single.value.abs(), single.key),
+        )
+        converted != null && converted != 0L -> stringResource(
+            if (converted > 0) R.string.difference_hotel_more_approx else R.string.difference_receipts_more_approx,
+            formatMinor(kotlin.math.abs(converted), homeCurrencyCode),
+        )
+        else -> stringResource(
+            R.string.difference_mixed,
+            nonZero.toSortedMap().entries.joinToString(" · ") { (currency, amount) ->
+                (if (amount.signum() > 0) "+" else "−") + formatBigMinor(amount.abs(), currency)
+            },
+        )
+    }
+    val palette = statusPalette()
+    Text(
+        text,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = when {
+            nonZero.isEmpty() -> palette.correct
+            sign > 0 -> MaterialTheme.colorScheme.error
+            else -> MaterialTheme.colorScheme.tertiary
+        },
+    )
 }
 
 @Composable
@@ -901,6 +969,8 @@ private fun StatementLineCard(
         ?: line.sourceDateText?.trim()?.takeIf(String::isNotEmpty)?.let { "$it (?)" }
         ?: "—"
     Card(
+        // Tapping the line opens what it most likely needs: the receipt assignment.
+        onClick = if (line.acceptedWithoutReceipt) onEdit else onAssign,
         colors = CardDefaults.cardColors(containerColor = status.color.copy(alpha = 0.12f)),
         shape = RoundedCornerShape(18.dp),
     ) {
@@ -1485,15 +1555,41 @@ private fun StatusDots(reconciliation: ReconciliationWithLines) {
 
 private data class StatusPresentation(val label: Int, val color: Color)
 
+private data class StatusPalette(val correct: Color, val uncertain: Color, val difference: Color, val missing: Color)
+
+/**
+ * Status colors with enough contrast as text on the current background: darker tones on the
+ * light theme (the former yellow was hard to read), lighter tones on the dark theme.
+ */
 @Composable
-private fun statusPresentation(status: String): StatusPresentation = when (status) {
-    ReconciliationStatus.CORRECT -> StatusPresentation(R.string.status_correct, Color(0xFF2E7D32))
-    ReconciliationStatus.UNCERTAIN -> StatusPresentation(R.string.status_uncertain, Color(0xFFF9A825))
-    ReconciliationStatus.AMOUNT_MISMATCH -> StatusPresentation(R.string.status_amount_mismatch, Color(0xFFEF6C00))
-    ReconciliationStatus.CURRENCY_MISMATCH -> StatusPresentation(R.string.status_currency_mismatch, Color(0xFFC62828))
-    ReconciliationStatus.DATE_MISMATCH -> StatusPresentation(R.string.status_date_mismatch, Color(0xFFEF6C00))
-    ReconciliationStatus.ACCEPTED -> StatusPresentation(R.string.status_accepted, Color(0xFF2E7D32))
-    else -> StatusPresentation(R.string.status_not_found, MaterialTheme.colorScheme.error)
+private fun statusPalette(): StatusPalette = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+    StatusPalette(
+        correct = Color(0xFF81C784),
+        uncertain = Color(0xFFFFD54F),
+        difference = Color(0xFFFFB74D),
+        missing = Color(0xFFEF9A9A),
+    )
+} else {
+    StatusPalette(
+        correct = Color(0xFF2E7D32),
+        uncertain = Color(0xFF9A6700),
+        difference = Color(0xFFC2410C),
+        missing = Color(0xFFC62828),
+    )
+}
+
+@Composable
+private fun statusPresentation(status: String): StatusPresentation {
+    val palette = statusPalette()
+    return when (status) {
+        ReconciliationStatus.CORRECT -> StatusPresentation(R.string.status_correct, palette.correct)
+        ReconciliationStatus.UNCERTAIN -> StatusPresentation(R.string.status_uncertain, palette.uncertain)
+        ReconciliationStatus.AMOUNT_MISMATCH -> StatusPresentation(R.string.status_amount_mismatch, palette.difference)
+        ReconciliationStatus.CURRENCY_MISMATCH -> StatusPresentation(R.string.status_currency_mismatch, palette.missing)
+        ReconciliationStatus.DATE_MISMATCH -> StatusPresentation(R.string.status_date_mismatch, palette.difference)
+        ReconciliationStatus.ACCEPTED -> StatusPresentation(R.string.status_accepted, palette.correct)
+        else -> StatusPresentation(R.string.status_not_found, palette.missing)
+    }
 }
 
 private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.uuuu")

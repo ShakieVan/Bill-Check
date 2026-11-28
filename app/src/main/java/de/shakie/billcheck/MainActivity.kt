@@ -96,6 +96,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Switch
@@ -323,6 +324,9 @@ private fun BillCheckApp(
     val updateAvailableMessage = stringResource(R.string.update_available)
     val updatesLabel = stringResource(R.string.updates)
     val analyzeLaterMessage = stringResource(R.string.analyze_later_queued)
+    val lineDeletedMessage = stringResource(R.string.statement_line_deleted)
+    val resetDoneMessage = stringResource(R.string.reconciliation_reset_done)
+    val undoLabel = stringResource(R.string.undo)
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.checkForAppUpdate(force = false)
@@ -792,14 +796,32 @@ private fun BillCheckApp(
                     onUpdateHeader = viewModel::updateReconciliation,
                     onAddLine = viewModel::addStatementLine,
                     onUpdateLine = viewModel::updateStatementLine,
-                    onDeleteLine = viewModel::deleteStatementLine,
+                    onDeleteLine = { line ->
+                        viewModel.deleteStatementLine(line)
+                        scope.launch {
+                            if (snackbar.showSnackbar(lineDeletedMessage, undoLabel, duration = SnackbarDuration.Long) ==
+                                SnackbarResult.ActionPerformed
+                            ) {
+                                viewModel.undoReconciliationChange()
+                            }
+                        }
+                    },
                     onAcceptLine = viewModel::setStatementLineAccepted,
                     onLoadCandidates = viewModel::loadCandidates,
                     onClearCandidates = viewModel::clearCandidateSelection,
                     onAssignReceipt = viewModel::assignReceipt,
                     onClearLineMatch = viewModel::clearLineMatch,
                     onRun = viewModel::runReconciliation,
-                    onReset = viewModel::resetReconciliation,
+                    onReset = { reconciliation ->
+                        viewModel.resetReconciliation(reconciliation)
+                        scope.launch {
+                            if (snackbar.showSnackbar(resetDoneMessage, undoLabel, duration = SnackbarDuration.Long) ==
+                                SnackbarResult.ActionPerformed
+                            ) {
+                                viewModel.undoReconciliationChange()
+                            }
+                        }
+                    },
                     onDelete = viewModel::deleteReconciliation,
                     onOpenImage = { reconciliation ->
                         targetStatement(reconciliation)
@@ -1598,273 +1620,277 @@ private fun AppearanceSettingsDialog(
                     onClick = { aiProvider = AI_PROVIDER_GEMINI },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(
-                    stringResource(R.string.gemini_configuration),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                OutlinedButton(
-                    onClick = onLoadGeminiModels,
-                    enabled = geminiModels !is GeminiModelsState.Loading,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (geminiModels is GeminiModelsState.Loading) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.models_loading))
-                    } else {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.load_models))
-                    }
-                }
-                when (geminiModels) {
-                    GeminiModelsState.MissingApiKey -> Text(
-                        stringResource(R.string.models_need_key),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.tertiary,
+                // Only the chosen provider's settings are shown.
+                if (aiProvider == AI_PROVIDER_GEMINI) {
+                    Text(
+                        stringResource(R.string.gemini_configuration),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
-                    is GeminiModelsState.Error -> Text(
-                        stringResource(R.string.models_failed, geminiModels.message),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    is GeminiModelsState.Success -> geminiModels.models.forEach { available ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .clickable { model = available.id }.padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = model == available.id, onClick = { model = available.id })
-                            Column {
-                                Text(available.displayName)
-                                Text(
-                                    stringResource(
-                                        R.string.model_context,
-                                        formatTokenLimit(available.inputTokenLimit),
-                                        formatTokenLimit(available.outputTokenLimit),
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                    OutlinedButton(
+                        onClick = onLoadGeminiModels,
+                        enabled = geminiModels !is GeminiModelsState.Loading,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (geminiModels is GeminiModelsState.Loading) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.models_loading))
+                        } else {
+                            Icon(Icons.Default.Refresh, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.load_models))
                         }
                     }
-                    else -> Unit
-                }
-                if (aiSettings.hasApiKey) {
-                    Text(
-                        stringResource(R.string.api_key_saved),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                    when (geminiModels) {
+                        GeminiModelsState.MissingApiKey -> Text(
+                            stringResource(R.string.models_need_key),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                        is GeminiModelsState.Error -> Text(
+                            stringResource(R.string.models_failed, geminiModels.message),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        is GeminiModelsState.Success -> geminiModels.models.forEach { available ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                    .clickable { model = available.id }.padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = model == available.id, onClick = { model = available.id })
+                                Column {
+                                    Text(available.displayName)
+                                    Text(
+                                        stringResource(
+                                            R.string.model_context,
+                                            formatTokenLimit(available.inputTokenLimit),
+                                            formatTokenLimit(available.outputTokenLimit),
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        else -> Unit
+                    }
+                    if (aiSettings.hasApiKey) {
+                        Text(
+                            stringResource(R.string.api_key_saved),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = apiKey,
+                        onValueChange = { apiKey = it },
+                        label = { Text(stringResource(R.string.gemini_api_key)) },
+                        placeholder = { Text(stringResource(R.string.api_key_placeholder)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                }
-                OutlinedTextField(
-                    value = apiKey,
-                    onValueChange = { apiKey = it },
-                    label = { Text(stringResource(R.string.gemini_api_key)) },
-                    placeholder = { Text(stringResource(R.string.api_key_placeholder)) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = model,
-                    onValueChange = { model = it },
-                    label = { Text(stringResource(R.string.gemini_model)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (aiSettings.hasApiKey) {
-                    TextButton(onClick = {
-                        onClearAiApiKey()
-                        apiKey = ""
-                    }) {
-                        Text(stringResource(R.string.remove_api_key), color = MaterialTheme.colorScheme.error)
+                    OutlinedTextField(
+                        value = model,
+                        onValueChange = { model = it },
+                        label = { Text(stringResource(R.string.gemini_model)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (aiSettings.hasApiKey) {
+                        TextButton(onClick = {
+                            onClearAiApiKey()
+                            apiKey = ""
+                        }) {
+                            Text(stringResource(R.string.remove_api_key), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.ai_settings_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(R.string.quota_not_available),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(
+                        onClick = { uriHandler.openUri("https://aistudio.google.com/rate-limit") },
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Text(stringResource(R.string.open_quota_dashboard))
                     }
                 }
-                Text(
-                    stringResource(R.string.ai_settings_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    stringResource(R.string.quota_not_available),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(
-                    onClick = { uriHandler.openUri("https://aistudio.google.com/rate-limit") },
-                    contentPadding = PaddingValues(0.dp),
-                ) {
-                    Text(stringResource(R.string.open_quota_dashboard))
-                }
-                HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                Text(
-                    stringResource(R.string.local_ai_server),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    stringResource(R.string.local_ai_connection_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = localAiBaseUrl,
-                    onValueChange = {
-                        localAiBaseUrl = it
-                        onClearLocalAiConnectionResult()
-                    },
-                    label = { Text(stringResource(R.string.local_ai_base_url)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().onFocusChanged {
-                        if (it.isFocused) onClearLocalAiConnectionResult()
-                    },
-                )
-                OutlinedTextField(
-                    value = localAiModel,
-                    onValueChange = {
-                        localAiModel = it
-                        onClearLocalAiConnectionResult()
-                    },
-                    label = { Text(stringResource(R.string.local_ai_model)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().onFocusChanged {
-                        if (it.isFocused) onClearLocalAiConnectionResult()
-                    },
-                )
-                Text(
-                    stringResource(R.string.authentication),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Row(Modifier.fillMaxWidth()) {
-                    LocalAiAuthChoice(
-                        label = stringResource(R.string.basic_authentication),
-                        selected = localAiAuthType == LocalAiAuthType.BASIC,
-                        onClick = {
-                            localAiAuthType = LocalAiAuthType.BASIC
-                            onClearLocalAiConnectionResult()
-                        },
-                        modifier = Modifier.weight(1f),
+                if (aiProvider == AI_PROVIDER_LOCAL) {
+                    Text(
+                        stringResource(R.string.local_ai_server),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                    LocalAiAuthChoice(
-                        label = stringResource(R.string.bearer_token),
-                        selected = localAiAuthType == LocalAiAuthType.BEARER,
-                        onClick = {
-                            localAiAuthType = LocalAiAuthType.BEARER
-                            onClearLocalAiConnectionResult()
-                        },
-                        modifier = Modifier.weight(1f),
+                    Text(
+                        stringResource(R.string.local_ai_connection_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                if (localAiAuthType == LocalAiAuthType.BASIC) {
                     OutlinedTextField(
-                        value = localAiUsername,
+                        value = localAiBaseUrl,
                         onValueChange = {
-                            localAiUsername = it
+                            localAiBaseUrl = it
                             onClearLocalAiConnectionResult()
                         },
-                        label = { Text(stringResource(R.string.username)) },
+                        label = { Text(stringResource(R.string.local_ai_base_url)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().onFocusChanged {
                             if (it.isFocused) onClearLocalAiConnectionResult()
                         },
                     )
-                }
-                if (localAiSettings.hasCredential) {
-                    Text(
-                        stringResource(R.string.local_ai_credential_saved),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                    OutlinedTextField(
+                        value = localAiModel,
+                        onValueChange = {
+                            localAiModel = it
+                            onClearLocalAiConnectionResult()
+                        },
+                        label = { Text(stringResource(R.string.local_ai_model)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().onFocusChanged {
+                            if (it.isFocused) onClearLocalAiConnectionResult()
+                        },
                     )
-                }
-                OutlinedTextField(
-                    value = localAiCredential,
-                    onValueChange = {
-                        localAiCredential = it
-                        onClearLocalAiConnectionResult()
-                    },
-                    label = {
-                        Text(
-                            if (localAiAuthType == LocalAiAuthType.BASIC) {
-                                stringResource(R.string.password)
-                            } else {
-                                stringResource(R.string.access_token)
+                    Text(
+                        stringResource(R.string.authentication),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Row(Modifier.fillMaxWidth()) {
+                        LocalAiAuthChoice(
+                            label = stringResource(R.string.basic_authentication),
+                            selected = localAiAuthType == LocalAiAuthType.BASIC,
+                            onClick = {
+                                localAiAuthType = LocalAiAuthType.BASIC
+                                onClearLocalAiConnectionResult()
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        LocalAiAuthChoice(
+                            label = stringResource(R.string.bearer_token),
+                            selected = localAiAuthType == LocalAiAuthType.BEARER,
+                            onClick = {
+                                localAiAuthType = LocalAiAuthType.BEARER
+                                onClearLocalAiConnectionResult()
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (localAiAuthType == LocalAiAuthType.BASIC) {
+                        OutlinedTextField(
+                            value = localAiUsername,
+                            onValueChange = {
+                                localAiUsername = it
+                                onClearLocalAiConnectionResult()
+                            },
+                            label = { Text(stringResource(R.string.username)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().onFocusChanged {
+                                if (it.isFocused) onClearLocalAiConnectionResult()
                             },
                         )
-                    },
-                    placeholder = { Text(stringResource(R.string.credential_placeholder)) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().onFocusChanged {
-                        if (it.isFocused) onClearLocalAiConnectionResult()
-                    },
-                )
-                if (localAiSettings.hasCredential) {
-                    TextButton(onClick = {
-                        onClearLocalAiCredential()
-                        localAiCredential = ""
-                    }) {
+                    }
+                    if (localAiSettings.hasCredential) {
                         Text(
-                            stringResource(R.string.remove_local_ai_credential),
+                            stringResource(R.string.local_ai_credential_saved),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = localAiCredential,
+                        onValueChange = {
+                            localAiCredential = it
+                            onClearLocalAiConnectionResult()
+                        },
+                        label = {
+                            Text(
+                                if (localAiAuthType == LocalAiAuthType.BASIC) {
+                                    stringResource(R.string.password)
+                                } else {
+                                    stringResource(R.string.access_token)
+                                },
+                            )
+                        },
+                        placeholder = { Text(stringResource(R.string.credential_placeholder)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().onFocusChanged {
+                            if (it.isFocused) onClearLocalAiConnectionResult()
+                        },
+                    )
+                    if (localAiSettings.hasCredential) {
+                        TextButton(onClick = {
+                            onClearLocalAiCredential()
+                            localAiCredential = ""
+                        }) {
+                            Text(
+                                stringResource(R.string.remove_local_ai_credential),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onTestLocalAi(
+                                localAiBaseUrl,
+                                localAiModel,
+                                localAiAuthType,
+                                localAiUsername,
+                                localAiCredential.takeIf(String::isNotBlank),
+                            )
+                        },
+                        enabled = localAiConnection !is LocalAiConnectionState.Testing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (localAiConnection is LocalAiConnectionState.Testing) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.connection_testing))
+                        } else {
+                            Text(stringResource(R.string.test_connection))
+                        }
+                    }
+                    when (localAiConnection) {
+                        LocalAiConnectionState.MissingCredential -> Text(
+                            stringResource(R.string.local_ai_credential_missing),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                        is LocalAiConnectionState.Error -> Text(
+                            stringResource(R.string.connection_failed, localAiConnection.message),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
-                    }
-                }
-                OutlinedButton(
-                    onClick = {
-                        onTestLocalAi(
-                            localAiBaseUrl,
-                            localAiModel,
-                            localAiAuthType,
-                            localAiUsername,
-                            localAiCredential.takeIf(String::isNotBlank),
+                        is LocalAiConnectionState.Success -> Text(
+                            if (localAiConnection.result.configuredModelAvailable) {
+                                stringResource(
+                                    R.string.connection_success,
+                                    localAiConnection.result.elapsedMilliseconds,
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.connection_model_missing,
+                                    localAiConnection.result.elapsedMilliseconds,
+                                    localAiConnection.result.availableModels.joinToString(),
+                                )
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (localAiConnection.result.configuredModelAvailable) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.tertiary
+                            },
                         )
-                    },
-                    enabled = localAiConnection !is LocalAiConnectionState.Testing,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (localAiConnection is LocalAiConnectionState.Testing) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.connection_testing))
-                    } else {
-                        Text(stringResource(R.string.test_connection))
+                        else -> Unit
                     }
-                }
-                when (localAiConnection) {
-                    LocalAiConnectionState.MissingCredential -> Text(
-                        stringResource(R.string.local_ai_credential_missing),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.tertiary,
-                    )
-                    is LocalAiConnectionState.Error -> Text(
-                        stringResource(R.string.connection_failed, localAiConnection.message),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    is LocalAiConnectionState.Success -> Text(
-                        if (localAiConnection.result.configuredModelAvailable) {
-                            stringResource(
-                                R.string.connection_success,
-                                localAiConnection.result.elapsedMilliseconds,
-                            )
-                        } else {
-                            stringResource(
-                                R.string.connection_model_missing,
-                                localAiConnection.result.elapsedMilliseconds,
-                                localAiConnection.result.availableModels.joinToString(),
-                            )
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (localAiConnection.result.configuredModelAvailable) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.tertiary
-                        },
-                    )
-                    else -> Unit
                 }
                 Spacer(Modifier.height(24.dp))
                 }
@@ -2216,8 +2242,11 @@ internal fun ReceiptCaptureButtons(
         }
         ExtendedFloatingActionButton(
             onClick = onCamera,
-            icon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+            // Material clears the text semantics of an extended FAB, so the icon carries the label.
+            icon = { Icon(Icons.Default.CameraAlt, contentDescription = stringResource(R.string.take_photo)) },
             text = { Text(stringResource(R.string.take_photo)) },
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
         )
     }
 }

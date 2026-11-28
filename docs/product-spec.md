@@ -1,6 +1,6 @@
 # Produktspezifikation
 
-Stand: 16.08.2026
+Stand: 28.11.2026
 
 ## Kernablauf
 
@@ -16,9 +16,18 @@ Stand: 16.08.2026
 ## Navigation
 
 - Das Burgermenü links oben enthält die Reisen und das Anlegen einer neuen
-  Reise. Die aktive Reise bleibt in der Übersicht kompakt sichtbar.
-- Das Dreipunktmenü rechts oben ist der Einstieg für die späteren
-  App-Einstellungen.
+  Reise; die Liste scrollt bei vielen Reisen.
+- Das Dreipunktmenü rechts oben enthält Export, Import, Einstellungen und
+  Updates.
+- Unten wechseln zwei Reiter zwischen „Belege“ und „Abgleich“. Der Abgleich
+  ist kein bildschirmfüllender Dialog mehr; die Zurück-Taste führt von einer
+  Rechnung zur Übersicht und von dort zu den Belegen.
+- Die Übersicht beginnt mit einem kompakten Kopf: Reisename, Zahl der Belege
+  und exakte Summe links, die aufgerundete Summe groß rechts. Selbsterklärende
+  Beschriftungen wie „Schnelle Übersicht“ entfallen.
+- Ein schwebender Kamera-Knopf ist die Hauptaktion. Bild aus der Galerie,
+  mehrere Bilder, Ordnerauswahl und manuelle Erfassung liegen im kleinen
+  Menü daneben.
 
 ## Reisen
 
@@ -60,6 +69,8 @@ Stand: 16.08.2026
 - Jede Belegkarte gliedert sich vertikal in Kopfdaten, Gesamtsumme und Posten.
   Im Kopf stehen die Bildminiatur links und Ort, Datum mit Uhrzeit sowie
   Checknummer rechts; ein Tipp auf die Kopfdaten öffnet den Editor.
+- Ein Beleg ohne Ort heißt „Beleg <Datum>-<Uhrzeit>“; die doppelte
+  Datumszeile darunter entfällt dann.
 - Die zunächst kompakte Summenzeile zeigt mittig nur den aufgerundeten Betrag
   in der Heimatwährung. Sie lässt sich aufklappen und zeigt dann
   Fremdwährungsbetrag, Wechselkurs, Trinkgeld samt Kurs sowie den centgenauen
@@ -92,6 +103,12 @@ Stand: 16.08.2026
 - Jede Aufnahme und Auswahl wird vor dem Anlegen des Eintrags groß angezeigt
   und ausdrücklich bestätigt. Ein Tipp auf das Bild öffnet auch dort die
   bildschirmfüllende, zoombare Detailansicht.
+- Ist ein KI-Anbieter eingerichtet, startet nach „Bild verwenden“ die
+  Auswertung sofort im neuen Beleg; sie lässt sich abbrechen. Alternativ
+  stellt „Später auswerten“ das Bild in die Hintergrund-Warteschlange der
+  Stapelverarbeitung, damit die Erfassung am Tisch nur Sekunden dauert.
+- Das gezeigte Bild bleibt erhalten, bis ein Ersatz wirklich vorliegt; ein
+  abgebrochenes „Anderes Bild“ verknüpft nie ein gelöschtes Bild.
 - Verknüpfte Bilder werden in der Belegliste als Miniatur angezeigt und können
   dort per Tipp bildschirmfüllend geprüft werden. Ersetzen und Lösen erfolgen
   ausschließlich über den Belegeditor.
@@ -145,9 +162,16 @@ Stand: 16.08.2026
   Checknummer, Belegdatum, Belegzeit, Gesamtbetrag, Trinkgeldwahl und
   Einzelposten bearbeitet werden. Datum und Uhrzeit aus einer Bilderkennung
   bleiben getrennte sichtbare, korrigierbare Vorschläge.
-- Der Belegeditor besitzt einen festen Kopf und Aktionsbereich; nur sein Inhalt
-  scrollt und bleibt auch bei geöffneter Bildschirmtastatur vollständig
-  erreichbar.
+- Der Belegeditor ist bildschirmfüllend und besitzt einen festen Kopf und
+  Aktionsbereich; nur sein Inhalt scrollt und bleibt auch bei geöffneter
+  Bildschirmtastatur vollständig erreichbar. Ein verknüpftes Belegbild bleibt
+  oben sichtbar und verkleinert sich mit der Tastatur.
+- Datum und Uhrzeit haben je eine Auswahl und akzeptieren kurze Eingaben wie
+  „1.8.26“, „930“ oder „19.42“. Beträge erscheinen mit allen Nachkommastellen
+  und dem Dezimalzeichen der Sprache, etwa „12,50“.
+- Das Trinkgeld ist je Beleg als Betrag änderbar; vorbelegt ist das
+  gespeicherte oder das Standard-Trinkgeld der Reise.
+- Ein ungültiger Postenbetrag wird am Posten markiert, nicht am Gesamtbetrag.
 - Für Ort/Restaurant und Postenbezeichnungen zeigt ein Verlaufssymbol die
   zuletzt in derselben Reise verwendeten eindeutigen Texte. Betragsfelder und
   Checknummern erhalten bewusst keine solchen Vorschläge.
@@ -181,7 +205,12 @@ Stand: 16.08.2026
   Belegen und liefert Einzelzeilen, Roh- und normalisierte Datumswerte sowie
   die gedruckte Rechnungskontrollsumme. Schon eine ungültige KI-Zeile blockiert
   die gesamte atomare Übernahme; vorhandene Daten bleiben erhalten.
-- Oberhalb der Einträge stehen vier lokale Kennzahlen-Kacheln für
+- Ganz oben fasst ein Satz die Abweichung zusammen, etwa „Das Hotel berechnet
+  12,40 € mehr als Deine Belege“. Gezählt werden alle nicht als bekannt
+  akzeptierten Rechnungszeilen gegen die zugeordneten Belege und, wenn die
+  Rechnung Daten trägt, die übrigen Belege innerhalb ihres Zeitraums. Bei
+  mehreren Währungen wird mit den Reisekursen näherungsweise umgerechnet.
+- Darunter stehen vier lokale Kennzahlen-Kacheln für
   Rechnungssumme, Summe der zugeordneten Belege, nicht zugeordnete Belege und
   offene Rechnungsposten. Darunter folgt ein kurzes lokales Fazit: Bei bis zu
   drei Auffälligkeiten nennt es Ort, Datum und Checknummer konkret; größere
@@ -197,6 +226,13 @@ Stand: 16.08.2026
   aktuell in der Reise hinterlegten Kurse; die Zusammenfassung weist darauf
   hin. Fehlt ein verlässlicher Kurs, wird kein scheinbar genauer Betrag
   angezeigt.
+- Gibt es neben stimmigen Einträgen Auffälligkeiten, zeigt die Liste zunächst
+  nur diese; ein Filter „Nur Auffälligkeiten (n)“ schaltet auf alle Einträge.
+- Ein Tipp auf eine Rechnungszeile öffnet direkt die Belegauswahl.
+- Das Rechnungsbild kann mit derselben Kamera-App wie Belege fotografiert oder
+  aus der Galerie gewählt werden.
+- Löschen einer Rechnungszeile und „Zuordnungen zurücksetzen“ lassen sich über
+  „Rückgängig“ im Hinweis unten zurücknehmen.
 - Eine Rechnungszeile zeigt im Normalzustand nur Status, Beschreibung,
   Originalbetrag, gegebenenfalls Heimatwährungsbetrag, Zuordnung und
   Trefferwert. Bearbeiten, Löschen, Zuordnen oder Lösen sowie
@@ -221,7 +257,8 @@ Stand: 16.08.2026
 
 - Alle gespeicherten Daten und die manuelle Eingabe funktionieren offline.
 - Gemini ist der erste Cloud-Anbieter; die Architektur bleibt für OpenAI und
-  weitere Anbieter offen.
+  weitere Anbieter offen. Ein eigener, OpenAI-kompatibler KI-Server ist die
+  zweite Wahl; die Einstellungen zeigen nur die Felder des gewählten Anbieters.
 - API-Schlüssel werden mit Android Keystore verschlüsselt und können in den
   Einstellungen wieder entfernt werden.
 - Verfügbare Gemini-Modelle und Kontextgrenzen sind abfragbar. Da Gemini kein
