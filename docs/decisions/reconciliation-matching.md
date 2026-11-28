@@ -35,6 +35,18 @@ Bestätigung durch Datum oder Ort nötig. Außerdem muss der beste Kandidat
 mindestens 10 Punkte vor dem zweitbesten liegen; mehrdeutige Fälle bleiben zur
 manuellen Entscheidung offen.
 
+Eine fehlende Checknummer ist kein Treffer. Haben weder Rechnungszeile noch
+Beleg eine Checknummer, wird nur bei centgenau gleichem Betrag, gleicher
+Währung und gleichem Kalendertag automatisch zugeordnet. Solche Paare kommen
+erst an die Reihe, nachdem alle Einträge mit Checknummer ihre Belege erhalten
+haben; passen zwei Belege gleich gut, bleibt die Zeile offen. Hat nur eine
+Seite eine Checknummer, wird nie automatisch zugeordnet. (Bis v0.4.4 galten
+zwei leere Checknummern irrtümlich als identisch.)
+
+Ein erneutes „Abgleich ausführen“ verwirft bewusst alle bisherigen
+Zuordnungen des Laufs, auch manuelle, und ordnet neu zu. So lässt sich ein
+Abgleich mit einem besseren Rechnungsbild ohne Altlasten wiederholen.
+
 Bei einer KI-Auswertung transkribiert der Provider zuerst ausschließlich das
 Rechnungsbild. Belegdaten werden bewusst nicht in denselben Aufruf gegeben,
 damit vorhandene Belege die Transkription nicht bestätigen, verändern oder

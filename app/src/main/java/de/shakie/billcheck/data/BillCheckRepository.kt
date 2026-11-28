@@ -493,14 +493,17 @@ class BillCheckRepository(database: BillCheckDatabase) {
                 AutomaticProposal(
                     line = line,
                     receipt = receipt,
-                    exactCheck = ReconciliationMatcher.normalizeCheckNumber(line.checkNumber) ==
-                        ReconciliationMatcher.normalizeCheckNumber(receipt.checkNumber),
+                    exactCheck = ReconciliationMatcher.hasSameCheckNumber(line, receipt),
+                    withoutCheckNumbers = ReconciliationMatcher.lacksCheckNumbers(line, receipt),
                     score = ranked.first().score,
                     margin = ranked.first().score - (ranked.getOrNull(1)?.score ?: 0),
                 )
             }
             val selected = proposals.sortedWith(
                 compareByDescending<AutomaticProposal> { it.exactCheck }
+                    // Pairs without any check number come last, so entries with a number
+                    // claim their receipts first.
+                    .thenBy { it.withoutCheckNumbers }
                     .thenByDescending { it.margin }
                     .thenByDescending { it.score },
             ).firstOrNull() ?: break
@@ -682,6 +685,7 @@ class BillCheckRepository(database: BillCheckDatabase) {
         val line: StatementLineEntity,
         val receipt: ReceiptEntity,
         val exactCheck: Boolean,
+        val withoutCheckNumbers: Boolean,
         val score: Int,
         val margin: Int,
     )

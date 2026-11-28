@@ -224,6 +224,71 @@ class ReconciliationMatcherTest {
     }
 
     @Test
+    fun `missing check numbers are not treated as the same check`() {
+        assertEquals("", ReconciliationMatcher.normalizeCheckNumber(""))
+        assertEquals("", ReconciliationMatcher.normalizeCheckNumber("  "))
+        assertEquals("0", ReconciliationMatcher.normalizeCheckNumber("000"))
+
+        val tenDays = 10L * 24 * 60 * 60 * 1_000
+        val statement = line(check = "", amount = 2_000, occurredOn = 0, description = "City Tax")
+        val captured = receipt(check = "", amount = 2_000, location = "Pool Bar")
+            .copy(occurredAt = tenDays)
+
+        assertFalse(ReconciliationMatcher.hasSameCheckNumber(statement, captured))
+        assertFalse(ReconciliationMatcher.isStrongAutomaticMatch(statement, captured))
+        assertNull(
+            ReconciliationMatcher.selectAutomaticMatch(
+                statement,
+                ReconciliationMatcher.rank(statement, listOf(captured)),
+            ),
+        )
+        // A manual link of the same pair is possible, but stays visibly uncertain.
+        assertEquals(
+            ReconciliationStatus.UNCERTAIN,
+            ReconciliationMatcher.suggestedStatus(statement, captured),
+        )
+    }
+
+    @Test
+    fun `entries without check numbers are linked when amount and day match`() {
+        val statement = line(check = "", amount = 2_000, occurredOn = 0, description = "Spa")
+        val captured = receipt(check = "", amount = 2_000, location = "Spa")
+
+        assertTrue(ReconciliationMatcher.lacksCheckNumbers(statement, captured))
+        assertTrue(ReconciliationMatcher.isStrongAutomaticMatch(statement, captured))
+        assertEquals(
+            ReconciliationStatus.CORRECT,
+            ReconciliationMatcher.suggestedStatus(statement, captured),
+        )
+    }
+
+    @Test
+    fun `entries without check numbers stay open when two receipts fit equally`() {
+        val statement = line(check = "", amount = 2_000, occurredOn = 0, description = "Spa")
+        val first = receipt(id = "first", check = "", amount = 2_000, location = "Spa")
+        val second = receipt(id = "second", check = "", amount = 2_000, location = "Spa")
+
+        assertNull(
+            ReconciliationMatcher.selectAutomaticMatch(
+                statement,
+                ReconciliationMatcher.rank(statement, listOf(first, second)),
+            ),
+        )
+    }
+
+    @Test
+    fun `a missing check number never matches a present one automatically`() {
+        val statement = line(check = "", amount = 2_000, occurredOn = 0)
+        val captured = receipt(check = "10", amount = 2_000)
+
+        assertFalse(ReconciliationMatcher.isStrongAutomaticMatch(statement, captured))
+        assertEquals(
+            ReconciliationStatus.UNCERTAIN,
+            ReconciliationMatcher.suggestedStatus(statement, captured),
+        )
+    }
+
+    @Test
     fun `long extremes never overflow amount ranking`() {
         val ranked = ReconciliationMatcher.rank(
             line(check = "1", amount = Long.MAX_VALUE),

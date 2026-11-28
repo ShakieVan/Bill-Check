@@ -39,10 +39,12 @@ object ReconciliationMatcher {
             compact.startsWith("CHK") -> compact.removePrefix("CHK")
             else -> compact
         }
-        return if (withoutKnownLabel.all(Char::isDigit)) {
-            withoutKnownLabel.trimStart('0').ifBlank { "0" }
-        } else {
-            withoutKnownLabel
+        return when {
+            // A missing check number must stay empty: normalizing it to "0" made two entries
+            // without any number look like the same check.
+            withoutKnownLabel.isEmpty() -> ""
+            withoutKnownLabel.all(Char::isDigit) -> withoutKnownLabel.trimStart('0').ifBlank { "0" }
+            else -> withoutKnownLabel
         }
     }
 
@@ -92,8 +94,13 @@ object ReconciliationMatcher {
         if (!amountMatches) return false
         if (hasSameCheckNumber(line, receipt)) return true
 
-        val checkScore = checkNumberScore(line.checkNumber, receipt.checkNumber)
         val dateScore = dateScore(line.occurredOn, receipt.occurredAt)
+        // Without any check number the amount alone is no evidence. Such a pair is only linked
+        // automatically when the calendar day matches as well; the reconciliation run assigns
+        // these pairs after every entry that carries a check number.
+        if (lacksCheckNumbers(line, receipt)) return dateScore == DATE_WEIGHT
+
+        val checkScore = checkNumberScore(line.checkNumber, receipt.checkNumber)
         val locationScore = locationScore(line.description, receipt.location)
         val numericSuffixLength = numericSuffixLength(line.checkNumber, receipt.checkNumber)
         if (numericSuffixLength != null && numericSuffixLength <= 3) {
@@ -114,11 +121,16 @@ object ReconciliationMatcher {
             locationScore(line.description, receipt.location)
     }
 
-    private fun hasSameCheckNumber(line: StatementLineEntity, receipt: ReceiptEntity): Boolean {
+    fun hasSameCheckNumber(line: StatementLineEntity, receipt: ReceiptEntity): Boolean {
         val lineCheck = normalizeCheckNumber(line.checkNumber)
         val receiptCheck = normalizeCheckNumber(receipt.checkNumber)
         return lineCheck.isNotBlank() && lineCheck == receiptCheck
     }
+
+    /** True when neither the statement line nor the receipt carries a check number. */
+    fun lacksCheckNumbers(line: StatementLineEntity, receipt: ReceiptEntity): Boolean =
+        normalizeCheckNumber(line.checkNumber).isBlank() &&
+            normalizeCheckNumber(receipt.checkNumber).isBlank()
 
     private fun checkNumberScore(first: String, second: String): Int {
         val normalizedFirst = normalizeCheckNumber(first)
@@ -144,6 +156,7 @@ object ReconciliationMatcher {
     private fun numericSuffixLength(first: String, second: String): Int? {
         val normalizedFirst = normalizeCheckNumber(first)
         val normalizedSecond = normalizeCheckNumber(second)
+        if (normalizedFirst.isBlank() || normalizedSecond.isBlank()) return null
         if (!normalizedFirst.all(Char::isDigit) || !normalizedSecond.all(Char::isDigit)) return null
         if (normalizedFirst == normalizedSecond) return null
         if (!normalizedFirst.endsWith(normalizedSecond) && !normalizedSecond.endsWith(normalizedFirst)) return null
