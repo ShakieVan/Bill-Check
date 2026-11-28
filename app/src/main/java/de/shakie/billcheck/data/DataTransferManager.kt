@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import de.shakie.billcheck.domain.ReconciliationStatus
 import de.shakie.billcheck.domain.CurrencyAmount
@@ -191,20 +192,62 @@ class DataTransferManager(
                 }
             }
         }
-        context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
-            ZipOutputStream(output.buffered()).use { zip ->
-                zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
-                zip.write(BackupJsonCodec.encode(transfer).toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
-                (receiptImages + statementImages).forEach { source ->
-                    zip.putNextEntry(ZipEntry(source.entry))
-                    context.contentResolver.openInputStream(source.uri)?.use { it.copyTo(zip) }
-                        ?: error("Image cannot be opened: ${source.uri}")
+        try {
+            context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                ZipOutputStream(output.buffered()).use { zip ->
+                    // A linked image may have been deleted in the gallery. It is left out instead
+                    // of aborting the whole backup; the manifest is written last, so it only
+                    // references images that are really contained. The reader scans all entries.
+                    val missing = mutableSetOf<String>()
+                    (receiptImages + statementImages).forEach { source ->
+                        val input = runCatching { context.contentResolver.openInputStream(source.uri) }
+                            .getOrNull()
+                        if (input == null) {
+                            missing += source.entry
+                            return@forEach
+                        }
+                        input.use {
+                            zip.putNextEntry(ZipEntry(source.entry))
+                            it.copyTo(zip)
+                            zip.closeEntry()
+                        }
+                    }
+                    zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
+                    zip.write(
+                        BackupJsonCodec.encode(transfer.withoutImageEntries(missing))
+                            .toByteArray(Charsets.UTF_8),
+                    )
                     zip.closeEntry()
                 }
-            }
-        } ?: error("Target file cannot be opened")
+            } ?: error("Target file cannot be opened")
+        } catch (error: Throwable) {
+            // Do not leave a half-written backup behind that a later import would reject.
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+            throw error
+        }
     }
+
+    private fun TransferPackage.withoutImageEntries(missing: Set<String>): TransferPackage =
+        if (missing.isEmpty()) this else copy(
+            trips = trips.map { trip ->
+                trip.copy(
+                    receipts = trip.receipts.map { receipt ->
+                        if (receipt.imageEntry in missing) {
+                            receipt.copy(imageEntry = null, imageMimeType = null)
+                        } else {
+                            receipt
+                        }
+                    },
+                    reconciliations = trip.reconciliations.map { reconciliation ->
+                        if (reconciliation.statementImageEntry in missing) {
+                            reconciliation.copy(statementImageEntry = null, statementImageMimeType = null)
+                        } else {
+                            reconciliation
+                        }
+                    },
+                )
+            },
+        )
 
     private fun readBackupManifest(uri: Uri): TransferPackage {
         context.contentResolver.openInputStream(uri)?.use { input ->
