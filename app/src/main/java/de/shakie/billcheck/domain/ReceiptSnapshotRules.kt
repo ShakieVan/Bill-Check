@@ -12,9 +12,11 @@ object ReceiptSnapshotRules {
         currentDefaultTipMinor: Long,
         currentDefaultTipCurrencyCode: String,
         selected: Boolean,
+        /** Amount typed in the editor; keeps the currency rule below. Null = keep or default. */
+        enteredTipMinor: Long? = null,
     ): TipSnapshot = when {
         !selected -> TipSnapshot(0, existingTipCurrencyCode)
-        existingTipMinor > 0 -> TipSnapshot(existingTipMinor, existingTipCurrencyCode)
-        else -> TipSnapshot(currentDefaultTipMinor, currentDefaultTipCurrencyCode)
+        existingTipMinor > 0 -> TipSnapshot(enteredTipMinor ?: existingTipMinor, existingTipCurrencyCode)
+        else -> TipSnapshot(enteredTipMinor ?: currentDefaultTipMinor, currentDefaultTipCurrencyCode)
     }
 }

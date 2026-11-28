@@ -23,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import de.shakie.billcheck.R
 
 /**
@@ -36,15 +38,25 @@ internal fun ScrollableEditorDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit,
     destructiveAction: (@Composable () -> Unit)? = null,
+    fullScreen: Boolean = false,
+    /** Stays visible above the scrolling fields, e.g. the receipt image while typing. */
+    header: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = !fullScreen),
+    ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.92f)
-                .imePadding(),
-            shape = RoundedCornerShape(28.dp),
+            modifier = if (fullScreen) {
+                Modifier.fillMaxSize().imePadding()
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.92f)
+                    .imePadding()
+            },
+            shape = if (fullScreen) RectangleShape else RoundedCornerShape(28.dp),
             tonalElevation = 6.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -53,6 +65,7 @@ internal fun ScrollableEditorDialog(
                     modifier = Modifier.padding(24.dp, 22.dp, 24.dp, 14.dp),
                     style = MaterialTheme.typography.headlineSmall,
                 )
+                header?.invoke()
                 Column(
                     modifier = Modifier
                         .weight(1f)

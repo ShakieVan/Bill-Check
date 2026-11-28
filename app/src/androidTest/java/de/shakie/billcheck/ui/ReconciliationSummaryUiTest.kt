@@ -50,8 +50,9 @@ class ReconciliationSummaryUiTest {
         )
 
         compose.setContent {
-            ReconciliationManagerDialog(
-                initialSelectedId = reconciliation.reconciliation.id,
+            ReconciliationManager(
+                selectedId = reconciliation.reconciliation.id,
+                onSelect = {},
                 reconciliations = listOf(reconciliation),
                 receipts = listOf(ReceiptWithItems(receipt, emptyList())),
                 defaultCurrencyCode = "EGP",
@@ -60,7 +61,7 @@ class ReconciliationSummaryUiTest {
                 homeCurrencyCode = "EUR",
                 candidateSelection = CandidateSelectionState(),
                 analysisState = ReconciliationAnalysisState.Idle,
-                onDismiss = {}, onCreate = {}, onUpdateHeader = { _, _, _ -> },
+                onCreate = {}, onUpdateHeader = { _, _, _ -> },
                 onAddLine = { _, _, _, _, _, _ -> true },
                 onUpdateLine = { _, _, _, _, _, _ -> true },
                 onDeleteLine = {}, onAcceptLine = { _, _ -> }, onLoadCandidates = {},
@@ -131,15 +132,16 @@ class ReconciliationSummaryUiTest {
         )
 
         compose.setContent {
-            ReconciliationManagerDialog(
-                initialSelectedId = final.reconciliation.id,
+            ReconciliationManager(
+                selectedId = final.reconciliation.id,
+                onSelect = {},
                 reconciliations = listOf(interim, final),
                 receipts = listOf(ReceiptWithItems(receipt, emptyList())),
                 defaultCurrencyCode = "EGP",
                 currencyCodes = listOf("EGP"),
                 candidateSelection = CandidateSelectionState(),
                 analysisState = ReconciliationAnalysisState.Idle,
-                onDismiss = {}, onCreate = {}, onUpdateHeader = { _, _, _ -> },
+                onCreate = {}, onUpdateHeader = { _, _, _ -> },
                 onAddLine = { _, _, _, _, _, _ -> true },
                 onUpdateLine = { _, _, _, _, _, _ -> true },
                 onDeleteLine = {}, onAcceptLine = { _, _ -> }, onLoadCandidates = {},

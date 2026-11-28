@@ -17,20 +17,14 @@
     <string name="daily_exchange_rate">Use daily rate</string>
     <string name="default_tip">Default tip</string>
     <string name="default_tip_preselected">Preselect tip</string>
-    <string name="default_tip_preselected_hint">Initially enable it for new receipts; remains off by default.</string>
     <string name="tip_currency">Tip currency</string>
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
-    <string name="rounded_total">Quick overview</string>
-    <string name="rounded_total_hint">exact total rounded up</string>
     <string name="exact_total">Exact</string>
-    <string name="receipts_count">Receipts</string>
-    <string name="receipt_list">Receipt list</string>
     <string name="no_receipts">No receipts yet.</string>
     <string name="add_receipt">Add receipt</string>
     <string name="take_photo">Photo</string>
     <string name="choose_image">Image</string>
-    <string name="choose_multiple_images">Multiple images</string>
     <string name="batch_processing">Batch processing</string>
     <string name="batch_processing_progress">%1$d of %2$d images processed</string>
     <string name="batch_processing_result">%1$d created · %2$d to review · %3$d failed</string>
@@ -43,7 +37,7 @@
     <string name="batch_gallery_import_partial_error">Some selected images could not be imported.</string>
     <string name="browse_folders">Browse folders</string>
     <string name="review_image_title">Review image</string>
-    <string name="review_image_hint">Is the complete receipt sharp and readable? Tap the image to enlarge it. It is linked to an entry only after you confirm.</string>
+    <string name="review_image_hint">Is the whole receipt sharp and readable?</string>
     <string name="take_another_photo">Retake</string>
     <string name="choose_another_image">Other image</string>
     <string name="use_image">Use image</string>
@@ -52,10 +46,7 @@
     <string name="close">Close</string>
     <string name="close_image_review">Cancel</string>
     <string name="receipt_image">Receipt image</string>
-    <string name="image_linked">Image linked</string>
     <string name="edit">Edit</string>
-    <string name="tap_image_to_enlarge">Tap image to enlarge</string>
-    <string name="fullscreen_image_zoom_hint">Pinch to zoom · Double-tap to enlarge</string>
     <string name="no_image_linked">No image is linked to this receipt yet.</string>
     <string name="analyze_image">Analyze image</string>
     <string name="image_analysis">Image analysis</string>
@@ -73,7 +64,6 @@
     <string name="appearance">Appearance</string>
     <string name="light_mode">Light</string>
     <string name="dark_mode">Dark</string>
-    <string name="initial_theme_hint">The system appearance is used on first launch. Your selection remains saved afterwards.</string>
     <string name="location">Location / restaurant</string>
     <string name="check_number">Check number</string>
     <string name="receipt_date">Receipt date (DD.MM.YYYY)</string>
@@ -126,8 +116,6 @@
     <string name="delete_receipt_confirm">Really delete “%1$s”? The original image in the “Bill Check” gallery album will be kept.</string>
     <string name="invalid_amount">Enter a valid positive amount.</string>
     <string name="trip_default_name">Trip 1</string>
-    <string name="reconciliations">Reconciliation</string>
-    <string name="check_statement">Check statement</string>
     <string name="no_reconciliations">No interim or final statement has been checked yet.</string>
     <string name="new_reconciliation">New statement</string>
     <string name="reconciliation_title">Title</string>
@@ -213,7 +201,6 @@
     <string name="status_not_found">Not found</string>
     <string name="status_accepted">Known / accepted</string>
     <string name="statement_image">Statement image</string>
-    <string name="add_statement_image">Add statement image</string>
     <string name="remove_statement_image">Remove statement image</string>
     <string name="back_to_reconciliations">Back to reconciliations</string>
     <string name="invalid_date">Enter the date as DD.MM.YYYY.</string>
@@ -381,4 +368,19 @@
     <string name="update_error_size">The downloaded file size does not match.</string>
     <string name="update_error_digest">The SHA-256 checksum of the APK does not match.</string>
     <string name="update_error_store">The APK could not be stored.</string>
+    <string name="tab_receipts">Receipts</string>
+    <string name="tab_statements">Reconcile</string>
+    <string name="more_capture_options">More ways to add a receipt</string>
+    <string name="capture_menu_gallery">Image from gallery</string>
+    <string name="capture_menu_multiple">Analyze several images</string>
+    <string name="analyze_later">Analyze later</string>
+    <string name="analyze_later_queued">The image is analyzed in the background.</string>
+    <plurals name="trip_receipt_summary">
+        <item quantity="one">%1$d receipt · exact %2$s</item>
+        <item quantity="other">%1$d receipts · exact %2$s</item>
+    </plurals>
+    <string name="tip">Tip</string>
+    <string name="pick_date">Pick date</string>
+    <string name="pick_time">Pick time</string>
+    <string name="edit_image">Change image</string>
 </resources>

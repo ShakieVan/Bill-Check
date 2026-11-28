@@ -5,6 +5,18 @@ import org.junit.Test
 
 class ReceiptSnapshotRulesTest {
     @Test
+    fun `a typed tip keeps the stored currency or falls back to the default currency`() {
+        assertEquals(
+            TipSnapshot(250, "EGP"),
+            ReceiptSnapshotRules.tipForEdit(100, "EGP", 200, "EUR", selected = true, enteredTipMinor = 250),
+        )
+        assertEquals(
+            TipSnapshot(300, "EUR"),
+            ReceiptSnapshotRules.tipForEdit(0, "EUR", 200, "EUR", selected = true, enteredTipMinor = 300),
+        )
+    }
+
+    @Test
     fun `selected existing tip keeps its historical amount and currency`() {
         val result = ReceiptSnapshotRules.tipForEdit(
             existingTipMinor = 100,

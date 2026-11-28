@@ -56,6 +56,17 @@ object CurrencyAmount {
         return "$whole.$decimals"
     }
 
+    /**
+     * Text for an editable amount field: all minor digits, the locale's decimal separator and no
+     * grouping, e.g. "12,50" in German. [parseMajorToMinor] reads it back unchanged.
+     */
+    fun formatInputMinor(minor: Long, currencyCode: String, locale: Locale = Locale.getDefault()): String {
+        val digits = fractionDigits(currencyCode)
+        val plain = BigDecimal.valueOf(minor).movePointLeft(digits).setScale(digits).toPlainString()
+        val separator = java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator
+        return if (separator == '.' || digits == 0) plain else plain.replace('.', separator)
+    }
+
     fun formatMinor(minor: Long, currencyCode: String, locale: Locale = Locale.getDefault()): String {
         val code = normalizeCode(currencyCode)
         return NumberFormat.getCurrencyInstance(locale).apply {

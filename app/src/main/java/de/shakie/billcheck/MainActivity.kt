@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,9 +50,12 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Hotel
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
@@ -61,16 +65,20 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -79,6 +87,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -87,13 +97,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -141,6 +155,7 @@ import de.shakie.billcheck.data.BatchReceiptImportStatus
 import de.shakie.billcheck.data.ReceiptReviewState
 import de.shakie.billcheck.data.ReceiptImageStorage
 import de.shakie.billcheck.data.ReceiptWithItems
+import de.shakie.billcheck.data.ReconciliationWithLines
 import de.shakie.billcheck.data.TripEntity
 import de.shakie.billcheck.data.TripCurrencyEntity
 import de.shakie.billcheck.data.TripCurrencyInput
@@ -161,6 +176,7 @@ import de.shakie.billcheck.ui.ReceiptItemDraft
 import de.shakie.billcheck.ui.ScrollableEditorDialog
 import de.shakie.billcheck.ui.ReceiptImageReview
 import de.shakie.billcheck.ui.ReceiptThumbnail
+import de.shakie.billcheck.ui.ReceiptImagePreview
 import de.shakie.billcheck.ui.FullscreenReceiptImage
 import de.shakie.billcheck.ui.SpatialTextSelectionDialog
 import de.shakie.billcheck.ui.ExchangeRateLookupState
@@ -175,7 +191,7 @@ import de.shakie.billcheck.data.AI_PROVIDER_LOCAL
 import de.shakie.billcheck.ui.TransferState
 import de.shakie.billcheck.ui.AppUpdateStatus
 import de.shakie.billcheck.ui.UpdateManagerDialog
-import de.shakie.billcheck.ui.ReconciliationManagerDialog
+import de.shakie.billcheck.ui.ReconciliationManager
 import de.shakie.billcheck.ui.CurrencyPickerDialog
 import de.shakie.billcheck.ui.EditableExchangeRateMode
 import de.shakie.billcheck.ui.EditableTripCurrency
@@ -279,7 +295,6 @@ private fun BillCheckApp(
     var showSettings by remember { mutableStateOf(false) }
     var showUpdates by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
-    var showReconciliations by remember { mutableStateOf(false) }
     var pendingCameraUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingImageUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingImportedImageUriString by rememberSaveable { mutableStateOf<String?>(null) }
@@ -292,7 +307,10 @@ private fun BillCheckApp(
     var imageTargetReceiptId by rememberSaveable { mutableStateOf<String?>(null) }
     var imageTargetHadLinkedImage by rememberSaveable { mutableStateOf(false) }
     var imageTargetReconciliationId by rememberSaveable { mutableStateOf<String?>(null) }
-    var reconciliationReturnId by rememberSaveable { mutableStateOf<String?>(null) }
+    var homeTabName by rememberSaveable { mutableStateOf(HomeTab.RECEIPTS.name) }
+    val homeTab = HomeTab.valueOf(homeTabName)
+    var selectedReconciliationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var autoAnalyzeDraft by rememberSaveable { mutableStateOf(false) }
     var pendingExportTripIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val pendingCameraUri = pendingCameraUriString?.let(Uri::parse)
     val pendingImageUri = pendingImageUriString?.let(Uri::parse)
@@ -304,6 +322,7 @@ private fun BillCheckApp(
     val batchGalleryImportPartialError = stringResource(R.string.batch_gallery_import_partial_error)
     val updateAvailableMessage = stringResource(R.string.update_available)
     val updatesLabel = stringResource(R.string.updates)
+    val analyzeLaterMessage = stringResource(R.string.analyze_later_queued)
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.checkForAppUpdate(force = false)
@@ -334,6 +353,7 @@ private fun BillCheckApp(
                 showPendingImage(uri.toString(), false)
             } else {
                 runCatching { imageStorage.discardFailedCameraImage(uri) }
+                if (pendingImageUriString == null) imageTargetReconciliationId = null
             }
         }
         pendingCameraUriString = null
@@ -358,16 +378,16 @@ private fun BillCheckApp(
                     }
                 if (importGeneration == galleryImportGeneration) galleryImportInProgress = false
             }
-        } else if (imageTargetReconciliationId != null) {
-            showReconciliations = true
+        } else {
+            imageTargetReconciliationId = null
         }
     }
     val documentLauncher = rememberLauncherForActivityResult(OpenImageDocumentContract()) { uri ->
         if (uri != null) {
             imageStorage.persistPickedImageAccess(uri)
             showPendingImage(uri.toString(), false)
-        } else if (imageTargetReconciliationId != null) {
-            showReconciliations = true
+        } else {
+            imageTargetReconciliationId = null
         }
     }
     val backupExportLauncher = rememberLauncherForActivityResult(
@@ -447,6 +467,21 @@ private fun BillCheckApp(
         documentLauncher.launch(OpenImageDocumentContract.BILL_CHECK_FOLDER)
     }
 
+    val targetNewReceipt = {
+        imageTargetReceiptId = null
+        imageTargetReconciliationId = null
+        imageTargetHadLinkedImage = false
+    }
+    val targetStatement: (ReconciliationWithLines) -> Unit = { reconciliation ->
+        imageTargetReconciliationId = reconciliation.reconciliation.id
+        imageTargetReceiptId = null
+        imageTargetHadLinkedImage = reconciliation.reconciliation.statementImageUri != null
+    }
+
+    BackHandler(enabled = homeTab == HomeTab.STATEMENTS && selectedReconciliationId == null) {
+        homeTabName = HomeTab.RECEIPTS.name
+    }
+
     BackHandler(enabled = drawerState.isOpen) {
         scope.launch { drawerState.close() }
     }
@@ -454,17 +489,17 @@ private fun BillCheckApp(
     LaunchedEffect(widgetAction) {
         when (widgetAction) {
             BillCheckWidget.ACTION_PHOTO -> {
-                imageTargetReceiptId = null
-                imageTargetHadLinkedImage = false
+                homeTabName = HomeTab.RECEIPTS.name
+                targetNewReceipt()
                 takePhoto()
             }
             BillCheckWidget.ACTION_IMAGE -> {
-                imageTargetReceiptId = null
-                imageTargetHadLinkedImage = false
+                homeTabName = HomeTab.RECEIPTS.name
+                targetNewReceipt()
                 chooseImage()
             }
             BillCheckWidget.ACTION_MANUAL -> showManualReceipt = true
-            BillCheckWidget.ACTION_STATEMENT -> showReconciliations = true
+            BillCheckWidget.ACTION_STATEMENT -> homeTabName = HomeTab.STATEMENTS.name
         }
         if (widgetAction != null) onWidgetActionConsumed()
     }
@@ -525,6 +560,50 @@ private fun BillCheckApp(
     ) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (pendingImageUri == null && state.trips.isNotEmpty()) {
+                    NavigationBar {
+                        NavigationBarItem(
+                            selected = homeTab == HomeTab.RECEIPTS,
+                            onClick = { homeTabName = HomeTab.RECEIPTS.name },
+                            icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null) },
+                            label = { Text(stringResource(R.string.tab_receipts)) },
+                        )
+                        NavigationBarItem(
+                            selected = homeTab == HomeTab.STATEMENTS,
+                            onClick = {
+                                homeTabName = HomeTab.STATEMENTS.name
+                                viewModel.clearCandidateSelection()
+                            },
+                            icon = { Icon(Icons.Default.Hotel, contentDescription = null) },
+                            label = { Text(stringResource(R.string.tab_statements)) },
+                        )
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (pendingImageUri == null && state.trips.isNotEmpty() && homeTab == HomeTab.RECEIPTS) {
+                    ReceiptCaptureButtons(
+                        onCamera = {
+                            targetNewReceipt()
+                            takePhoto()
+                        },
+                        onGallery = {
+                            targetNewReceipt()
+                            chooseImage()
+                        },
+                        onBatchGallery = {
+                            batchGalleryTargetTripId = state.selectedTrip?.id
+                            multipleGalleryLauncher.launch(Unit)
+                        },
+                        onBrowseFolders = {
+                            targetNewReceipt()
+                            browseFolders()
+                        },
+                        onManual = { showManualReceipt = true },
+                    )
+                }
+            },
             topBar = {
                 TopAppBar(
                     navigationIcon = {
@@ -612,10 +691,11 @@ private fun BillCheckApp(
                                     requireNotNull(pendingImageUriString),
                                 )
                             }
-                            showReconciliations = true
                         }
                         else -> {
                             draftReceiptImageUriString = pendingImageUriString
+                            // The editor starts the analysis itself when an AI provider is set up.
+                            autoAnalyzeDraft = viewModel.isAiConfigured()
                             showManualReceipt = true
                         }
                     }
@@ -631,7 +711,25 @@ private fun BillCheckApp(
                     imageTargetReceiptId = null
                     imageTargetReconciliationId = null
                     imageTargetHadLinkedImage = false
-                    if (reconciliationReturnId != null) showReconciliations = true
+                },
+                onAnalyzeLater = if (
+                    imageTargetReceiptId == null &&
+                    imageTargetReconciliationId == null &&
+                    !showManualReceipt &&
+                    viewModel.isAiConfigured()
+                ) {
+                    {
+                        val imageUri = requireNotNull(pendingImageUriString)
+                        state.selectedTrip?.id?.let { tripId ->
+                            viewModel.enqueueBatchReceiptImages(tripId, listOf(imageUri))
+                        }
+                        // The image now belongs to the queue and must not be discarded.
+                        pendingImportedImageUriString = null
+                        pendingImageUriString = null
+                        scope.launch { snackbar.showSnackbar(analyzeLaterMessage) }
+                    }
+                } else {
+                    null
                 },
                 onUnlink = when {
                     imageTargetReceiptId != null && imageTargetHadLinkedImage -> {
@@ -654,7 +752,6 @@ private fun BillCheckApp(
                             pendingImageUriString = null
                             imageTargetReconciliationId = null
                             imageTargetHadLinkedImage = false
-                            showReconciliations = true
                         }
                     }
                     pendingImageUriString == draftReceiptImageUriString -> {
@@ -667,42 +764,76 @@ private fun BillCheckApp(
                     else -> null
                 },
                 )
-            } else if (state.trips.isEmpty()) {
+            } else if (state.trips.isEmpty() || state.selectedTrip == null) {
                 EmptyTrips(
-                modifier = Modifier.padding(padding),
-                onCreate = { showCreateTrip = true },
+                    modifier = Modifier.padding(padding),
+                    onCreate = { showCreateTrip = true },
+                )
+            } else if (homeTab == HomeTab.STATEMENTS) {
+                val trip = requireNotNull(state.selectedTrip)
+                ReconciliationManager(
+                    modifier = Modifier.padding(padding),
+                    selectedId = selectedReconciliationId,
+                    onSelect = {
+                        selectedReconciliationId = it
+                        viewModel.clearCandidateSelection()
+                    },
+                    reconciliations = state.reconciliations,
+                    receipts = state.receipts,
+                    defaultCurrencyCode = state.tripCurrencies.firstOrNull { it.isDefault }?.currencyCode
+                        ?: trip.homeCurrencyCode,
+                    currencyCodes = state.tripCurrencies.map { it.currencyCode },
+                    currencyRates = state.tripCurrencies.associate {
+                        it.currencyCode to it.homeToCurrencyRate
+                    },
+                    candidateSelection = candidateSelection,
+                    analysisState = reconciliationAnalysis,
+                    onCreate = viewModel::createReconciliation,
+                    onUpdateHeader = viewModel::updateReconciliation,
+                    onAddLine = viewModel::addStatementLine,
+                    onUpdateLine = viewModel::updateStatementLine,
+                    onDeleteLine = viewModel::deleteStatementLine,
+                    onAcceptLine = viewModel::setStatementLineAccepted,
+                    onLoadCandidates = viewModel::loadCandidates,
+                    onClearCandidates = viewModel::clearCandidateSelection,
+                    onAssignReceipt = viewModel::assignReceipt,
+                    onClearLineMatch = viewModel::clearLineMatch,
+                    onRun = viewModel::runReconciliation,
+                    onReset = viewModel::resetReconciliation,
+                    onDelete = viewModel::deleteReconciliation,
+                    onOpenImage = { reconciliation ->
+                        targetStatement(reconciliation)
+                        pendingImageUriString = reconciliation.reconciliation.statementImageUri
+                    },
+                    onChooseImage = { reconciliation ->
+                        targetStatement(reconciliation)
+                        chooseImage()
+                    },
+                    onTakePhoto = { reconciliation ->
+                        targetStatement(reconciliation)
+                        takePhoto()
+                    },
+                    onAnalyzeImage = { reconciliation ->
+                        reconciliation.reconciliation.statementImageUri?.let { imageUri ->
+                            viewModel.analyzeStatement(reconciliation.reconciliation.id, imageUri)
+                        }
+                    },
+                    homeCurrencyCode = trip.homeCurrencyCode,
+                    recentCurrencyCodes = state.recentCurrencyCodes,
+                    exchangeRateLookup = exchangeRateLookup,
+                    onLookupRate = viewModel::requestExchangeRate,
+                    onAddTripCurrency = viewModel::addCurrencyToSelectedTrip,
                 )
             } else {
                 Dashboard(
-                state = state,
-                modifier = Modifier.padding(padding),
-                onManualReceipt = { showManualReceipt = true },
-                onCamera = {
-                    imageTargetReceiptId = null
-                    imageTargetHadLinkedImage = false
-                    takePhoto()
-                },
-                onGallery = {
-                    imageTargetReceiptId = null
-                    imageTargetHadLinkedImage = false
-                    chooseImage()
-                },
-                onBatchGallery = {
-                    batchGalleryTargetTripId = state.selectedTrip?.id
-                    multipleGalleryLauncher.launch(Unit)
-                },
-                onBrowseFolders = {
-                    imageTargetReceiptId = null
-                    imageTargetHadLinkedImage = false
-                    browseFolders()
-                },
-                onOpenReceiptImage = { fullscreenImageUriString = it },
-                onEditReceipt = { editingReceipt = it },
-                onDeleteReceipt = { deletingReceipt = it },
-                onRetryBatchItem = viewModel::retryBatchReceiptImport,
-                onCancelBatch = viewModel::cancelBatchReceiptImports,
-                onDismissBatch = viewModel::dismissBatchReceiptImports,
-                onOpenReconciliations = { showReconciliations = true },
+                    state = state,
+                    modifier = Modifier.padding(padding),
+                    onOpenReceiptImage = { fullscreenImageUriString = it },
+                    onEditReceipt = { editingReceipt = it },
+                    onDeleteReceipt = { deletingReceipt = it },
+                    onRetryBatchItem = viewModel::retryBatchReceiptImport,
+                    onCancelBatch = viewModel::cancelBatchReceiptImports,
+                    onDismissBatch = viewModel::dismissBatchReceiptImports,
                 )
             }
         }
@@ -962,24 +1093,22 @@ private fun BillCheckApp(
                 aiExtraction = aiExtraction,
                 localOcr = localOcr,
                 aiTranscript = aiTranscript,
+                autoAnalyze = autoAnalyzeDraft,
+                onAutoAnalyzeStarted = { autoAnalyzeDraft = false },
                 onTakePhoto = {
-                    imageTargetReceiptId = null
-                    imageTargetHadLinkedImage = false
+                    targetNewReceipt()
                     takePhoto()
                 },
                 onChooseImage = {
-                    imageTargetReceiptId = null
-                    imageTargetHadLinkedImage = false
+                    targetNewReceipt()
                     chooseImage()
                 },
                 onBrowseFolders = {
-                    imageTargetReceiptId = null
-                    imageTargetHadLinkedImage = false
+                    targetNewReceipt()
                     browseFolders()
                 },
                 onOpenImage = {
-                    imageTargetReceiptId = null
-                    imageTargetHadLinkedImage = false
+                    targetNewReceipt()
                     pendingImageUriString = draftReceiptImageUriString
                 },
                 onAnalyzeImage = {
@@ -996,6 +1125,7 @@ private fun BillCheckApp(
                 onDismiss = {
                     showManualReceipt = false
                     draftReceiptImageUriString = null
+                    autoAnalyzeDraft = false
                     viewModel.clearLocalOcr()
                 },
                 onSave = { location, check, amount, currency, occurredOn, occurredTime, tip, itemDrafts ->
@@ -1040,16 +1170,19 @@ private fun BillCheckApp(
                 aiTranscript = aiTranscript,
                 onTakePhoto = {
                     imageTargetReceiptId = existing.receipt.id
+                    imageTargetReconciliationId = null
                     imageTargetHadLinkedImage = existing.receipt.imageUri != null
                     takePhoto()
                 },
                 onChooseImage = {
                     imageTargetReceiptId = existing.receipt.id
+                    imageTargetReconciliationId = null
                     imageTargetHadLinkedImage = existing.receipt.imageUri != null
                     chooseImage()
                 },
                 onBrowseFolders = {
                     imageTargetReceiptId = existing.receipt.id
+                    imageTargetReconciliationId = null
                     imageTargetHadLinkedImage = existing.receipt.imageUri != null
                     browseFolders()
                 },
@@ -1087,7 +1220,7 @@ private fun BillCheckApp(
                         amountText = amount,
                         currencyCode = currency,
                         occurredOnText = occurredOn,
-                        addDefaultTip = tip,
+                        tipText = tip,
                         itemDrafts = itemDrafts,
                         occurredTimeText = occurredTime,
                     ).also { saved ->
@@ -1109,7 +1242,9 @@ private fun BillCheckApp(
                     Text(stringResource(R.string.ai_analyzing))
                 }
             },
-            confirmButton = {},
+            confirmButton = {
+                TextButton(onClick = viewModel::cancelAiExtraction) { Text(stringResource(R.string.cancel)) }
+            },
         )
         AiExtractionState.MissingCredential -> AlertDialog(
             onDismissRequest = viewModel::clearAiExtraction,
@@ -1162,68 +1297,6 @@ private fun BillCheckApp(
             },
         )
         AiExtractionState.Idle -> Unit
-    }
-
-    state.selectedTrip?.let { trip ->
-        if (showReconciliations && pendingImageUri == null) {
-            ReconciliationManagerDialog(
-                initialSelectedId = reconciliationReturnId,
-                reconciliations = state.reconciliations,
-                receipts = state.receipts,
-                defaultCurrencyCode = state.tripCurrencies.firstOrNull { it.isDefault }?.currencyCode
-                    ?: trip.homeCurrencyCode,
-                currencyCodes = state.tripCurrencies.map { it.currencyCode },
-                currencyRates = state.tripCurrencies.associate {
-                    it.currencyCode to it.homeToCurrencyRate
-                },
-                candidateSelection = candidateSelection,
-                analysisState = reconciliationAnalysis,
-                onDismiss = {
-                    showReconciliations = false
-                    reconciliationReturnId = null
-                    viewModel.clearCandidateSelection()
-                },
-                onCreate = viewModel::createReconciliation,
-                onUpdateHeader = viewModel::updateReconciliation,
-                onAddLine = viewModel::addStatementLine,
-                onUpdateLine = viewModel::updateStatementLine,
-                onDeleteLine = viewModel::deleteStatementLine,
-                onAcceptLine = viewModel::setStatementLineAccepted,
-                onLoadCandidates = viewModel::loadCandidates,
-                onClearCandidates = viewModel::clearCandidateSelection,
-                onAssignReceipt = viewModel::assignReceipt,
-                onClearLineMatch = viewModel::clearLineMatch,
-                onRun = viewModel::runReconciliation,
-                onReset = viewModel::resetReconciliation,
-                onDelete = viewModel::deleteReconciliation,
-                onOpenImage = { reconciliation ->
-                    reconciliationReturnId = reconciliation.reconciliation.id
-                    imageTargetReconciliationId = reconciliation.reconciliation.id
-                    imageTargetReceiptId = null
-                    imageTargetHadLinkedImage = true
-                    pendingImageUriString = reconciliation.reconciliation.statementImageUri
-                    showReconciliations = false
-                },
-                onChooseImage = { reconciliation ->
-                    reconciliationReturnId = reconciliation.reconciliation.id
-                    imageTargetReconciliationId = reconciliation.reconciliation.id
-                    imageTargetReceiptId = null
-                    imageTargetHadLinkedImage = reconciliation.reconciliation.statementImageUri != null
-                    showReconciliations = false
-                    chooseImage()
-                },
-                onAnalyzeImage = { reconciliation ->
-                    reconciliation.reconciliation.statementImageUri?.let { imageUri ->
-                        viewModel.analyzeStatement(reconciliation.reconciliation.id, imageUri)
-                    }
-                },
-                homeCurrencyCode = trip.homeCurrencyCode,
-                recentCurrencyCodes = state.recentCurrencyCodes,
-                exchangeRateLookup = exchangeRateLookup,
-                onLookupRate = viewModel::requestExchangeRate,
-                onAddTripCurrency = viewModel::addCurrencyToSelectedTrip,
-            )
-        }
     }
 
     fullscreenImageUriString?.let { imageUri ->
@@ -1485,11 +1558,6 @@ private fun AppearanceSettingsDialog(
                     label = stringResource(R.string.dark_mode),
                     selected = darkTheme,
                     onClick = { onDarkThemeChange(true) },
-                )
-                Text(
-                    stringResource(R.string.initial_theme_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
                 Text(
@@ -1976,18 +2044,12 @@ private fun EmptyTrips(modifier: Modifier, onCreate: () -> Unit) {
 private fun Dashboard(
     state: MainUiState,
     modifier: Modifier,
-    onManualReceipt: () -> Unit,
-    onCamera: () -> Unit,
-    onGallery: () -> Unit,
-    onBatchGallery: () -> Unit,
-    onBrowseFolders: () -> Unit,
     onOpenReceiptImage: (String) -> Unit,
     onEditReceipt: (ReceiptWithItems) -> Unit,
     onDeleteReceipt: (ReceiptEntity) -> Unit,
     onRetryBatchItem: (String) -> Unit,
     onCancelBatch: (String) -> Unit,
     onDismissBatch: (String) -> Unit,
-    onOpenReconciliations: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     var revealedReceiptId by rememberSaveable(state.selectedTrip?.id) {
@@ -1999,14 +2061,12 @@ private fun Dashboard(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 32.dp),
+        // Extra bottom space keeps the last card clear of the capture buttons.
+        contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 112.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Summary(state)
-        }
-        item {
-            ReceiptActions(onCamera, onGallery, onBatchGallery, onBrowseFolders, onManualReceipt)
+            TripTotalHeader(state)
         }
         if (state.batchReceiptImports.isNotEmpty()) {
             item {
@@ -2015,30 +2075,6 @@ private fun Dashboard(
                     onRetry = onRetryBatchItem,
                     onCancel = onCancelBatch,
                     onDismiss = { state.selectedTrip?.id?.let(onDismissBatch) },
-                )
-            }
-        }
-        item {
-            OutlinedButton(onClick = onOpenReconciliations, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.check_statement))
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.receipt_list),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    state.receipts.size.toString(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -2077,106 +2113,112 @@ private fun Dashboard(
     }
 }
 
+/** Trip name, receipt count and the exact sum on the left; the rounded-up total on the right. */
 @Composable
-private fun Summary(state: MainUiState) {
+private fun TripTotalHeader(state: MainUiState) {
+    val homeCode = state.selectedTrip?.homeCurrencyCode ?: state.defaultHomeCurrencyCode
+    val count = state.receipts.size
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
     ) {
-        Column(Modifier.padding(20.dp)) {
-            state.selectedTrip?.let { trip ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                state.selectedTrip?.let { trip ->
+                    Text(
+                        trip.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
-                    trip.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    pluralStringResource(
+                        R.plurals.trip_receipt_summary,
+                        count,
+                        count,
+                        formatMinor(state.exactHomeMinor, homeCode),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                 )
-                Spacer(Modifier.height(10.dp))
             }
             Text(
-                stringResource(R.string.rounded_total),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Text(
-                "${state.roundedHomeMajor} ${state.selectedTrip?.homeCurrencyCode ?: state.defaultHomeCurrencyCode}",
-                fontSize = 42.sp,
+                "${state.roundedHomeMajor} $homeCode",
+                fontSize = 34.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
-            Text(
-                stringResource(R.string.rounded_total_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
-            )
-            Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SmallSummary(
-                    label = stringResource(R.string.exact_total),
-                    value = formatMinor(
-                        state.exactHomeMinor,
-                        state.selectedTrip?.homeCurrencyCode ?: state.defaultHomeCurrencyCode,
-                    ),
-                    modifier = Modifier.weight(1f),
-                )
-                SmallSummary(
-                    label = stringResource(R.string.receipts_count),
-                    value = state.receipts.size.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
         }
     }
 }
 
+/** The camera is the main action; all other ways to add a receipt sit in the small menu. */
 @Composable
-private fun SmallSummary(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f), RoundedCornerShape(16.dp))
-            .padding(14.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
-        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-internal fun ReceiptActions(
+internal fun ReceiptCaptureButtons(
     onCamera: () -> Unit,
     onGallery: () -> Unit,
     onBatchGallery: () -> Unit,
     onBrowseFolders: () -> Unit,
     onManual: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onCamera, modifier = Modifier.fillMaxWidth().height(54.dp)) {
-            Icon(Icons.Default.CameraAlt, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.take_photo))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = onGallery, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.Image, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.choose_image))
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            SmallFloatingActionButton(
+                onClick = { menuOpen = true },
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.more_capture_options))
             }
-            FilledTonalButton(onClick = onBatchGallery, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.Image, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.choose_multiple_images))
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.capture_menu_gallery)) },
+                    leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onGallery()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.capture_menu_multiple)) },
+                    leadingIcon = { Icon(Icons.Default.Collections, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onBatchGallery()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.browse_folders)) },
+                    leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onBrowseFolders()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.manual_entry)) },
+                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onManual()
+                    },
+                )
             }
         }
-        OutlinedButton(onClick = onManual, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Add, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.manual_entry))
-        }
-        TextButton(onClick = onBrowseFolders, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.FolderOpen, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.browse_folders))
-        }
+        ExtendedFloatingActionButton(
+            onClick = onCamera,
+            icon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+            text = { Text(stringResource(R.string.take_photo)) },
+        )
     }
 }
 
@@ -2342,11 +2384,13 @@ internal fun ReceiptCard(
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
-                        Text(
-                            formatDate(receipt.occurredAt),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (receipt.location.isNotBlank()) {
+                            Text(
+                                formatDate(receipt.occurredAt),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         if (receipt.checkNumber.isNotBlank()) {
                             Text(
                                 "#${receipt.checkNumber}",
@@ -2718,14 +2762,7 @@ private fun TripEditorDialog(
                 .clickable { tipSelected = !tipSelected }.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.default_tip_preselected))
-                Text(
-                    stringResource(R.string.default_tip_preselected_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(stringResource(R.string.default_tip_preselected), modifier = Modifier.weight(1f))
             Switch(checked = tipSelected, onCheckedChange = null)
         }
     }
@@ -2831,6 +2868,8 @@ internal fun ReceiptEditorDialog(
     aiExtraction: AiExtractionState = AiExtractionState.Idle,
     localOcr: LocalOcrState = LocalOcrState.Idle,
     aiTranscript: AiTranscriptState = AiTranscriptState.Idle,
+    autoAnalyze: Boolean = false,
+    onAutoAnalyzeStarted: () -> Unit = {},
     onTakePhoto: () -> Unit,
     onChooseImage: () -> Unit,
     onBrowseFolders: () -> Unit,
@@ -2842,7 +2881,8 @@ internal fun ReceiptEditorDialog(
     onAddTripCurrency: (String, String, Boolean) -> Boolean,
     onDeleteRequested: (() -> Unit)? = null,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String, String, Boolean, List<ReceiptItemDraft>) -> Boolean,
+    /** location, check, amount, currency, date, time, tip amount (null = no tip), items */
+    onSave: (String, String, String, String, String, String, String?, List<ReceiptItemDraft>) -> Boolean,
 ) {
     val stateKey = existing?.receipt?.id
     val defaultCurrencyCode = tripCurrencies.firstOrNull { it.isDefault }?.currencyCode
@@ -2851,8 +2891,13 @@ internal fun ReceiptEditorDialog(
         mutableStateOf(existing?.receipt?.currencyCode ?: defaultCurrencyCode)
     }
     val existingTip = existing?.receipt?.takeIf { it.tipMinor > 0 }
-    val tipPreviewMinor = existingTip?.tipMinor ?: trip.defaultTipMinor
-    val tipPreviewCurrencyCode = existingTip?.tipCurrencyCode ?: trip.defaultTipCurrencyCode
+    val tipCurrencyCode = existingTip?.tipCurrencyCode ?: trip.defaultTipCurrencyCode
+    var tipText by remember(stateKey) {
+        mutableStateOf(formatInputMinor(existingTip?.tipMinor ?: trip.defaultTipMinor, tipCurrencyCode))
+    }
+    var invalidTip by remember(stateKey) { mutableStateOf(false) }
+    var showDatePicker by remember(stateKey) { mutableStateOf(false) }
+    var showTimePicker by remember(stateKey) { mutableStateOf(false) }
     var location by remember(stateKey) { mutableStateOf(existing?.receipt?.location.orEmpty()) }
     var check by remember(stateKey) { mutableStateOf(existing?.receipt?.checkNumber.orEmpty()) }
     var amount by remember(stateKey) {
@@ -3161,6 +3206,19 @@ internal fun ReceiptEditorDialog(
         }
     }
 
+    // A freshly confirmed photo is analyzed right away; the user only checks the result.
+    LaunchedEffect(autoAnalyze, imageUri) {
+        if (autoAnalyze && imageUri != null && existing == null) {
+            val baseline = currentBaseline()
+            analysisRequest = ReceiptAnalysisRequest(
+                baseline = baseline,
+                wasVirgin = baseline == initialEditorBaseline,
+            )
+            onAnalyzeImage()
+            onAutoAnalyzeStarted()
+        }
+    }
+
     if (!visible) return
 
     ScrollableEditorDialog(
@@ -3191,6 +3249,8 @@ internal fun ReceiptEditorDialog(
                     MainViewModel.parseMinor(item.amountText, receiptCurrencyCode) == null
             }.mapTo(mutableSetOf()) { it.id }
             if (invalidItemIds.isNotEmpty()) return@ScrollableEditorDialog
+            invalidTip = addTip && MainViewModel.parseMinor(tipText, tipCurrencyCode) == null
+            if (invalidTip) return@ScrollableEditorDialog
             invalidAmount = !onSave(
                 location,
                 check,
@@ -3198,9 +3258,28 @@ internal fun ReceiptEditorDialog(
                 receiptCurrencyCode,
                 occurredOn,
                 occurredTime,
-                addTip,
+                tipText.takeIf { addTip },
                 items.map { ReceiptItemDraft(it.name, it.amountText) },
             )
+        },
+        fullScreen = true,
+        header = imageUri?.let { uri ->
+            {
+                // The receipt stays in view while the fields below scroll; it shrinks with the
+                // keyboard instead of disappearing.
+                BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                    ReceiptImagePreview(
+                        imageUri = uri,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(editorImageHeight(maxHeight))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { showFullscreenImage = true },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
         },
     ) {
                 ReceiptEditorImageSection(
@@ -3357,6 +3436,11 @@ internal fun ReceiptEditorDialog(
                         },
                         label = { Text(stringResource(R.string.receipt_date)) },
                         placeholder = { Text(stringResource(R.string.date_example)) },
+                        trailingIcon = {
+                            IconButton(onClick = { showDatePicker = true }) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = stringResource(R.string.pick_date))
+                            }
+                        },
                         isError = invalidDate,
                         supportingText = if (invalidDate) {
                             { Text(stringResource(R.string.invalid_date)) }
@@ -3414,6 +3498,11 @@ internal fun ReceiptEditorDialog(
                         },
                         label = { Text(stringResource(R.string.receipt_time)) },
                         placeholder = { Text(stringResource(R.string.time_example)) },
+                        trailingIcon = {
+                            IconButton(onClick = { showTimePicker = true }) {
+                                Icon(Icons.Default.Schedule, contentDescription = stringResource(R.string.pick_time))
+                            }
+                        },
                         isError = invalidTime,
                         supportingText = if (invalidTime) {
                             { Text(stringResource(R.string.invalid_time)) }
@@ -3846,14 +3935,33 @@ internal fun ReceiptEditorDialog(
                         },
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = addTip, onCheckedChange = { addTip = it })
-                    Column {
-                        Text(stringResource(R.string.add_default_tip))
-                        Text(
-                            formatMinor(tipPreviewMinor, tipPreviewCurrencyCode),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = addTip,
+                        onCheckedChange = {
+                            addTip = it
+                            invalidTip = false
+                        },
+                    )
+                    Text(stringResource(R.string.tip), modifier = Modifier.padding(end = 12.dp))
+                    if (addTip) {
+                        OutlinedTextField(
+                            value = tipText,
+                            onValueChange = {
+                                tipText = it
+                                invalidTip = false
+                            },
+                            label = { Text(stringResource(R.string.amount_in_currency, tipCurrencyCode)) },
+                            isError = invalidTip,
+                            supportingText = if (invalidTip) {
+                                { Text(stringResource(R.string.invalid_amount)) }
+                            } else null,
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -3863,6 +3971,30 @@ internal fun ReceiptEditorDialog(
         FullscreenReceiptImage(
             imageUri = imageUri,
             onDismiss = { showFullscreenImage = false },
+        )
+    }
+    if (showDatePicker) {
+        ReceiptDatePickerDialog(
+            current = occurredOn,
+            onDismiss = { showDatePicker = false },
+            onPicked = {
+                occurredOn = it
+                invalidDate = false
+                protectAiField(ReceiptAiField.DATE, resolved = true)
+                showDatePicker = false
+            },
+        )
+    }
+    if (showTimePicker) {
+        ReceiptTimePickerDialog(
+            current = occurredTime,
+            onDismiss = { showTimePicker = false },
+            onPicked = {
+                occurredTime = it
+                invalidTime = false
+                protectAiField(ReceiptAiField.TIME, resolved = true)
+                showTimePicker = false
+            },
         )
     }
     if (showTextSelection && imageUri != null && selectablePage != null) {
@@ -3986,6 +4118,60 @@ internal fun ReceiptEditorDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReceiptDatePickerDialog(
+    current: String,
+    onDismiss: () -> Unit,
+    onPicked: (String) -> Unit,
+) {
+    // The picker works in UTC midnights, which is exactly how WallClock stores a day.
+    val initial = MainViewModel.parseFlexibleDate(current)?.let(WallClock::toMillis)
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    state.selectedDateMillis?.let { onPicked(WallClock.date(it).format(editorDateFormatter)) }
+                        ?: onDismiss()
+                },
+            ) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) {
+        DatePicker(state = state)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReceiptTimePickerDialog(
+    current: String,
+    onDismiss: () -> Unit,
+    onPicked: (String) -> Unit,
+) {
+    val initial = MainViewModel.parseFlexibleTime(current)
+    val state = rememberTimePickerState(
+        initialHour = initial?.hour ?: 12,
+        initialMinute = initial?.minute ?: 0,
+        is24Hour = true,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { TimePicker(state = state) },
+        confirmButton = {
+            TextButton(onClick = { onPicked("%02d:%02d".format(Locale.ROOT, state.hour, state.minute)) }) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private fun editorImageHeight(available: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
+    (available * 0.28f).coerceIn(120.dp, 260.dp)
+
 @Composable
 private fun ReceiptEditorImageSection(
     imageUri: String?,
@@ -4003,39 +4189,13 @@ private fun ReceiptEditorImageSection(
         fontWeight = FontWeight.SemiBold,
     )
     if (imageUri != null) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        TextButton(
+            onClick = onOpenImage,
+            contentPadding = PaddingValues(horizontal = 0.dp),
         ) {
-            ReceiptThumbnail(
-                imageUri = imageUri,
-                modifier = Modifier
-                    .size(84.dp)
-                    .clickable(onClick = onPreviewImage),
-            )
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(
-                    stringResource(R.string.image_linked),
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    stringResource(R.string.tap_image_to_enlarge),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(
-                    onClick = onOpenImage,
-                    contentPadding = PaddingValues(horizontal = 0.dp),
-                ) {
-                    Icon(Icons.Default.Edit, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.edit))
-                }
-            }
+            Icon(Icons.Default.Edit, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.edit_image))
         }
     } else {
         Text(
@@ -4605,10 +4765,8 @@ internal fun formatExtractedItemName(quantityText: String, name: String): String
     }
 }
 
-private fun formatInputMinor(minor: Long, currencyCode: String): String = BigDecimal.valueOf(minor)
-    .movePointLeft(CurrencyAmount.fractionDigits(currencyCode))
-    .stripTrailingZeros()
-    .toPlainString()
+private fun formatInputMinor(minor: Long, currencyCode: String): String =
+    CurrencyAmount.formatInputMinor(minor, currencyCode)
 
 private fun amountInputPlaceholder(currencyCode: String): String {
     val fractionDigits = CurrencyAmount.fractionDigits(currencyCode)
@@ -4650,3 +4808,5 @@ private fun formatTokenLimit(value: Int): String = when {
     value >= 1_000 -> "${value / 1_000}k"
     else -> value.toString()
 }
+
+private enum class HomeTab { RECEIPTS, STATEMENTS }

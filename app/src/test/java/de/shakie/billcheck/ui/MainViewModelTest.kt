@@ -74,6 +74,21 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `short and loosely typed dates and times are understood`() {
+        assertEquals(java.time.LocalDate.of(2026, 8, 1), MainViewModel.parseFlexibleDate("1.8.26"))
+        assertEquals(java.time.LocalDate.of(2026, 8, 1), MainViewModel.parseFlexibleDate(" 01.08.2026 "))
+        assertEquals(java.time.LocalDate.of(2026, 8, 1), MainViewModel.parseFlexibleDate("1/8/2026"))
+        assertEquals(java.time.LocalDate.of(2026, 8, 1), MainViewModel.parseFlexibleDate("2026-08-01"))
+        assertNull(MainViewModel.parseFlexibleDate("1.8."))
+        assertEquals(java.time.LocalTime.of(9, 30), MainViewModel.parseFlexibleTime("9:30"))
+        assertEquals(java.time.LocalTime.of(9, 30), MainViewModel.parseFlexibleTime("930"))
+        assertEquals(java.time.LocalTime.of(19, 42), MainViewModel.parseFlexibleTime("19.42"))
+        assertEquals(java.time.LocalTime.of(19, 42), MainViewModel.parseFlexibleTime("1942"))
+        assertEquals(java.time.LocalTime.of(9, 0), MainViewModel.parseFlexibleTime("9"))
+        assertNull(MainViewModel.parseFlexibleTime("19:420"))
+    }
+
+    @Test
     fun `invalid receipt date is rejected`() {
         assertNull(MainViewModel.parseReceiptDate("31.02.2024"))
     }

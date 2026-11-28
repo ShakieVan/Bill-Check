@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -81,6 +82,7 @@ fun ReceiptImageReview(
     onUseImage: () -> Unit,
     onClose: () -> Unit,
     onUnlink: (() -> Unit)? = null,
+    onAnalyzeLater: (() -> Unit)? = null,
 ) {
     var showFullscreenImage by remember(imageUri) { mutableStateOf(false) }
     // The review replaces the dashboard; without this the back key left the whole app.
@@ -135,6 +137,14 @@ fun ReceiptImageReview(
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (onUnlink == null) R.string.use_image else R.string.save_image_link))
         }
+        onAnalyzeLater?.let { analyzeLater ->
+            // Queue the image and get back to the table; the result is checked later.
+            OutlinedButton(onClick = analyzeLater, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Schedule, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.analyze_later))
+            }
+        }
         onUnlink?.let { unlink ->
             TextButton(onClick = unlink, modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -160,6 +170,17 @@ fun ReceiptImageReview(
 
 private val REVIEW_CONTROLS_HEIGHT = 380.dp
 private val MIN_REVIEW_IMAGE_HEIGHT = 240.dp
+
+/** The whole receipt, scaled to fit; used above the editor fields. */
+@Composable
+fun ReceiptImagePreview(imageUri: String, modifier: Modifier = Modifier) {
+    ContentUriImage(
+        uri = Uri.parse(imageUri),
+        maxDimension = 1_600,
+        contentScale = ContentScale.Fit,
+        modifier = modifier,
+    )
+}
 
 @Composable
 fun ReceiptThumbnail(imageUri: String, modifier: Modifier = Modifier) {
@@ -247,19 +268,6 @@ fun FullscreenReceiptImage(
                         Icons.Default.Close,
                         contentDescription = stringResource(R.string.close),
                         tint = Color.White,
-                    )
-                }
-                if (scale <= 1.01f) {
-                    Text(
-                        text = stringResource(R.string.fullscreen_image_zoom_hint),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .safeDrawingPadding()
-                            .padding(16.dp)
-                            .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
             }

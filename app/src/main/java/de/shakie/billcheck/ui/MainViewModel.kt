@@ -51,7 +51,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import de.shakie.billcheck.domain.WallClock
 import java.time.format.DateTimeFormatter
-import java.time.format.ResolverStyle
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -166,6 +165,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _appUpdate = MutableStateFlow(AppUpdateState())
     val appUpdate = _appUpdate.asStateFlow()
     private var updateDownloadJob: Job? = null
+    private var aiExtractionJob: Job? = null
     private var batchReceiptJob: Job? = null
     private val aiRequestMutex = Mutex()
     private val currencyPreferences = MutableStateFlow(
@@ -407,7 +407,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         amountText: String,
         currencyCode: String,
         occurredOnText: String,
-        addDefaultTip: Boolean,
+        /** Tip in the trip's default tip currency; null or zero for no tip. */
+        tipText: String?,
         itemDrafts: List<ReceiptItemDraft>,
         imageUri: String? = null,
         occurredTimeText: String = "00:00",
@@ -415,7 +416,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val trip = uiState.value.selectedTrip ?: return false
         val currency = uiState.value.tripCurrencies.firstOrNull { it.currencyCode == currencyCode }
             ?: return false
-        val tipCurrency = if (addDefaultTip && trip.defaultTipMinor > 0) {
+        val tipMinor = tipText?.let { parseMinor(it, trip.defaultTipCurrencyCode) ?: return false } ?: 0L
+        val tipCurrency = if (tipMinor > 0) {
             uiState.value.tripCurrencies.firstOrNull {
                 it.currencyCode == trip.defaultTipCurrencyCode
             } ?: return false
@@ -431,7 +433,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val occurredAt = parseReceiptDateTime(occurredOnText, occurredTimeText) ?: return false
         viewModelScope.launch {
             val receiptRate = currentRate(trip, currency)
-            val tipMinor = if (addDefaultTip) trip.defaultTipMinor else 0
             val tipRate = tipCurrency?.let { currentRate(trip, it) } ?: "1"
             repository.addReceipt(
                 trip = trip,
@@ -464,7 +465,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         amountText: String,
         currencyCode: String,
         occurredOnText: String,
-        addDefaultTip: Boolean,
+        /** Tip amount; null for no tip. Its currency is the stored tip currency or the default. */
+        tipText: String?,
         itemDrafts: List<ReceiptItemDraft>,
         occurredTimeText: String = "00:00",
     ): Boolean {
@@ -478,14 +480,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             text(R.string.receipt_item_default_name),
         ) ?: return false
         val occurredAt = parseReceiptDateTime(occurredOnText, occurredTimeText) ?: return false
+        val old = existing.receipt
+        val editedTipCurrency = if (old.tipMinor > 0) old.tipCurrencyCode else trip.defaultTipCurrencyCode
+        val enteredTipMinor = tipText?.let { parseMinor(it, editedTipCurrency) ?: return false }
         viewModelScope.launch {
-            val old = existing.receipt
             val tip = ReceiptSnapshotRules.tipForEdit(
                 existingTipMinor = old.tipMinor,
                 existingTipCurrencyCode = old.tipCurrencyCode,
                 currentDefaultTipMinor = trip.defaultTipMinor,
                 currentDefaultTipCurrencyCode = trip.defaultTipCurrencyCode,
-                selected = addDefaultTip,
+                selected = tipText != null,
+                enteredTipMinor = enteredTipMinor,
             )
             val tipMinor = tip.minor
             // A receipt without tip stores the home currency, as new receipts do.
@@ -747,7 +752,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         _aiExtraction.value = AiExtractionState.Loading(imageUri)
-        viewModelScope.launch {
+        aiExtractionJob = viewModelScope.launch {
             runCatching {
                 aiRequestMutex.withLock { runtime.provider.extract(
                     imageUri = Uri.parse(imageUri),
@@ -761,6 +766,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }.onSuccess {
                 _aiExtraction.value = AiExtractionState.ReceiptSuccess(imageUri, it.value)
             }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) return@onFailure
                 _aiExtraction.value = AiExtractionState.Error(
                     imageUri,
                     it.message?.take(300).orEmpty(),
@@ -777,7 +783,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         _aiExtraction.value = AiExtractionState.Loading(imageUri)
-        viewModelScope.launch {
+        aiExtractionJob = viewModelScope.launch {
             runCatching {
                 aiRequestMutex.withLock { runtime.provider.extract(
                     imageUri = Uri.parse(imageUri),
@@ -794,6 +800,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it.value,
                 )
             }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) return@onFailure
                 _aiExtraction.value = AiExtractionState.Error(
                     imageUri,
                     it.message?.take(300).orEmpty(),
@@ -830,6 +837,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearAiExtraction() {
         _aiExtraction.value = AiExtractionState.Idle
     }
+
+    fun cancelAiExtraction() {
+        aiExtractionJob?.cancel()
+        aiExtractionJob = null
+        _aiExtraction.value = AiExtractionState.Idle
+    }
+
+    /** True when an AI provider has everything it needs to analyze an image. */
+    fun isAiConfigured(): Boolean = activeAiRuntime() != null
 
     fun analyzeReceiptText(imageUri: String) {
         val runtime = activeAiRuntime()
@@ -1228,20 +1244,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         fun parseReceiptDate(value: String): Long? = parseReceiptDateTime(value, "00:00")
 
         fun parseReceiptDateTime(dateValue: String, timeValue: String): Long? {
-            val trimmed = dateValue.trim()
-            val date = sequenceOf(
-                DateTimeFormatter.ofPattern("dd.MM.uuuu").withResolverStyle(ResolverStyle.STRICT),
-                DateTimeFormatter.ISO_LOCAL_DATE,
-            ).mapNotNull { formatter ->
-                runCatching { LocalDate.parse(trimmed, formatter) }.getOrNull()
-            }.firstOrNull() ?: return null
-            val time = runCatching {
-                LocalTime.parse(
-                    timeValue.trim(),
-                    DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT),
-                )
-            }.getOrNull() ?: return null
+            val date = parseFlexibleDate(dateValue) ?: return null
+            val time = parseFlexibleTime(timeValue) ?: return null
             return WallClock.toMillis(date.atTime(time))
+        }
+
+        /** Accepts 26.12.2024, 1.8.26, 1/8/2026 and ISO 2024-12-26; two-digit years are 20xx. */
+        fun parseFlexibleDate(value: String): LocalDate? {
+            val trimmed = value.trim()
+            runCatching { return LocalDate.parse(trimmed, DateTimeFormatter.ISO_LOCAL_DATE) }
+            val match = Regex("(\\d{1,2})[./-](\\d{1,2})[./-](\\d{2}|\\d{4})").matchEntire(trimmed)
+                ?: return null
+            val (day, month, year) = match.destructured
+            val fullYear = if (year.length == 2) 2000 + year.toInt() else year.toInt()
+            return runCatching { LocalDate.of(fullYear, month.toInt(), day.toInt()) }.getOrNull()
+        }
+
+        /** Accepts 19:42, 9:30, 19.42, 1942, 930 and a bare hour such as 9. */
+        fun parseFlexibleTime(value: String): LocalTime? {
+            val match = Regex("(\\d{1,2})(?:[:.]?(\\d{2}))?").matchEntire(value.trim()) ?: return null
+            val hour = match.groupValues[1].toInt()
+            val minute = match.groupValues[2].ifEmpty { "0" }.toInt()
+            return if (hour in 0..23 && minute in 0..59) LocalTime.of(hour, minute) else null
         }
 
         private fun normalizeTripCurrencies(

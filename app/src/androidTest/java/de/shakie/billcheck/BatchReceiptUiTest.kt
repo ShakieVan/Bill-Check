@@ -2,6 +2,7 @@ package de.shakie.billcheck
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,22 +22,32 @@ class BatchReceiptUiTest {
     val compose = createComposeRule()
 
     @Test
-    fun imageActionsKeepSingleAndMultipleImagesTogetherAndManualBelow() {
+    fun cameraIsTheMainActionAndOtherCaptureWaysSitInTheMenu() {
+        var camera = false
+        var multiple = false
         compose.setContent {
             BillCheckTheme(darkTheme = false) {
-                ReceiptActions({}, {}, {}, {}, {})
+                ReceiptCaptureButtons(
+                    onCamera = { camera = true },
+                    onGallery = {},
+                    onBatchGallery = { multiple = true },
+                    onBrowseFolders = {},
+                    onManual = {},
+                )
             }
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val image = compose.onNodeWithText(context.getString(R.string.choose_image))
-            .fetchSemanticsNode().boundsInRoot
-        val multiple = compose.onNodeWithText(context.getString(R.string.choose_multiple_images))
-            .fetchSemanticsNode().boundsInRoot
-        val manual = compose.onNodeWithText(context.getString(R.string.manual_entry))
-            .fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithText(context.getString(R.string.take_photo)).performClick()
+        compose.onNodeWithText(context.getString(R.string.manual_entry)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.more_capture_options))
+            .performClick()
+        compose.onNodeWithText(context.getString(R.string.capture_menu_gallery)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.browse_folders)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.manual_entry)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.capture_menu_multiple)).performClick()
 
-        assertEquals(image.top, multiple.top)
-        assertTrue(manual.top >= image.bottom)
+        assertTrue(camera)
+        assertTrue(multiple)
     }
 
     @Test

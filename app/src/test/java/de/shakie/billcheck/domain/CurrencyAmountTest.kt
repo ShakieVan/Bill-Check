@@ -8,6 +8,15 @@ import org.junit.Test
 
 class CurrencyAmountTest {
     @Test
+    fun `editable amounts keep all minor digits and the locale separator`() {
+        assertEquals("12,50", CurrencyAmount.formatInputMinor(1_250, "EUR", java.util.Locale.GERMANY))
+        assertEquals("12.50", CurrencyAmount.formatInputMinor(1_250, "EUR", java.util.Locale.US))
+        assertEquals("1200", CurrencyAmount.formatInputMinor(1_200, "JPY", java.util.Locale.GERMANY))
+        assertEquals("1,250", CurrencyAmount.formatInputMinor(1_250, "KWD", java.util.Locale.GERMANY))
+        assertEquals(1_250L, CurrencyAmount.parseMajorToMinor("12,50", "EUR"))
+    }
+
+    @Test
     fun `OCR amount normalization respects ISO fraction digits`() {
         assertEquals("1234", CurrencyAmount.normalizeOcrMajorText("1.234", "JPY"))
         assertEquals("12.34", CurrencyAmount.normalizeOcrMajorText("12,34 €", "EUR"))

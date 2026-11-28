@@ -107,7 +107,7 @@ fun UpdateManagerDialog(
                     }
 
                     when (state.status) {
-                        AppUpdateStatus.IDLE -> Text(stringResource(R.string.update_privacy_hint))
+                        AppUpdateStatus.IDLE -> Unit
                         AppUpdateStatus.CHECKING -> Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,

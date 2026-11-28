@@ -1,5 +1,6 @@
 package de.shakie.billcheck.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
@@ -80,7 +81,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import de.shakie.billcheck.R
 import de.shakie.billcheck.data.ReceiptEntity
 import de.shakie.billcheck.data.displayName
@@ -106,11 +106,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.ResolverStyle
 import java.util.Currency
-import java.util.Locale
 
 @Composable
-fun ReconciliationManagerDialog(
-    initialSelectedId: String? = null,
+fun ReconciliationManager(
+    selectedId: String?,
+    onSelect: (String?) -> Unit,
     reconciliations: List<ReconciliationWithLines>,
     receipts: List<ReceiptWithItems>,
     defaultCurrencyCode: String,
@@ -118,7 +118,6 @@ fun ReconciliationManagerDialog(
     currencyRates: Map<String, String> = emptyMap(),
     candidateSelection: CandidateSelectionState,
     analysisState: ReconciliationAnalysisState,
-    onDismiss: () -> Unit,
     onCreate: (String) -> Unit,
     onUpdateHeader: (String, String, String?) -> Unit,
     onAddLine: (String, String, String, String, String, Long?) -> Boolean,
@@ -135,13 +134,14 @@ fun ReconciliationManagerDialog(
     onOpenImage: (ReconciliationWithLines) -> Unit,
     onChooseImage: (ReconciliationWithLines) -> Unit,
     onAnalyzeImage: (ReconciliationWithLines) -> Unit,
+    modifier: Modifier = Modifier,
+    onTakePhoto: (ReconciliationWithLines) -> Unit = {},
     homeCurrencyCode: String = defaultCurrencyCode,
     recentCurrencyCodes: List<String> = emptyList(),
     exchangeRateLookup: ExchangeRateLookupState = ExchangeRateLookupState.Idle,
     onLookupRate: (String, String) -> Unit = { _, _ -> },
     onAddTripCurrency: (String, String, Boolean) -> Boolean = { _, _, _ -> false },
 ) {
-    var selectedId by remember(initialSelectedId) { mutableStateOf(initialSelectedId) }
     var showCreate by remember { mutableStateOf(false) }
     var editingTitle by remember { mutableStateOf(false) }
     var editingLine by remember { mutableStateOf<StatementLineEntity?>(null) }
@@ -157,52 +157,48 @@ fun ReconciliationManagerDialog(
         receipts.filterNot { it.receipt.id in matchedElsewhere }
     }.orEmpty()
 
-    Dialog(
-        // Back from a statement's details returns to the list instead of closing everything.
-        onDismissRequest = { if (selected != null) selectedId = null else onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    // Back from a statement's details returns to the list.
+    BackHandler(enabled = selected != null) { onSelect(null) }
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize().imePadding(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            if (selected == null) {
-                ReconciliationOverview(
-                    reconciliations = reconciliations,
-                    onDismiss = onDismiss,
-                    onCreate = { showCreate = true },
-                    onSelect = { selectedId = it.reconciliation.id },
-                )
-            } else {
-                ReconciliationDetails(
-                    reconciliation = selected,
-                    receipts = receiptsForSelected,
-                    analysisState = analysisState,
-                    onBack = { selectedId = null },
-                    onEditTitle = { editingTitle = true },
-                    onAddLine = { addingLine = true },
-                    onEditLine = { editingLine = it },
-                    onDeleteLine = onDeleteLine,
-                    onAcceptLine = onAcceptLine,
-                    onLoadCandidates = onLoadCandidates,
-                    onClearLineMatch = onClearLineMatch,
-                    onRun = { onRun(selected) },
-                    onReset = { onReset(selected) },
-                    onDelete = { deleteTarget = selected },
-                    onOpenImage = { onOpenImage(selected) },
-                    onChooseImage = { onChooseImage(selected) },
-                    onAnalyzeImage = { onAnalyzeImage(selected) },
-                    onRemoveImage = {
-                        onUpdateHeader(
-                            selected.reconciliation.id,
-                            selected.reconciliation.title,
-                            null,
-                        )
-                    },
-                    homeCurrencyCode = homeCurrencyCode,
-                    currencyRates = currencyRates,
-                )
-            }
+        if (selected == null) {
+            ReconciliationOverview(
+                reconciliations = reconciliations,
+                onCreate = { showCreate = true },
+                onSelect = { onSelect(it.reconciliation.id) },
+            )
+        } else {
+            ReconciliationDetails(
+                reconciliation = selected,
+                receipts = receiptsForSelected,
+                analysisState = analysisState,
+                onBack = { onSelect(null) },
+                onEditTitle = { editingTitle = true },
+                onAddLine = { addingLine = true },
+                onEditLine = { editingLine = it },
+                onDeleteLine = onDeleteLine,
+                onAcceptLine = onAcceptLine,
+                onLoadCandidates = onLoadCandidates,
+                onClearLineMatch = onClearLineMatch,
+                onRun = { onRun(selected) },
+                onReset = { onReset(selected) },
+                onDelete = { deleteTarget = selected },
+                onOpenImage = { onOpenImage(selected) },
+                onChooseImage = { onChooseImage(selected) },
+                onTakePhoto = { onTakePhoto(selected) },
+                onAnalyzeImage = { onAnalyzeImage(selected) },
+                onRemoveImage = {
+                    onUpdateHeader(
+                        selected.reconciliation.id,
+                        selected.reconciliation.title,
+                        null,
+                    )
+                },
+                homeCurrencyCode = homeCurrencyCode,
+                currencyRates = currencyRates,
+            )
         }
     }
 
@@ -289,7 +285,7 @@ fun ReconciliationManagerDialog(
                     onClick = {
                         onDelete(target.reconciliation.id)
                         deleteTarget = null
-                        selectedId = null
+                        onSelect(null)
                     },
                 ) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
@@ -300,12 +296,10 @@ fun ReconciliationManagerDialog(
 @Composable
 private fun ReconciliationOverview(
     reconciliations: List<ReconciliationWithLines>,
-    onDismiss: () -> Unit,
     onCreate: () -> Unit,
     onSelect: (ReconciliationWithLines) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        DialogHeader(stringResource(R.string.reconciliations), onDismiss)
         LazyColumn(
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -374,6 +368,7 @@ private fun ReconciliationDetails(
     onDelete: () -> Unit,
     onOpenImage: () -> Unit,
     onChooseImage: () -> Unit,
+    onTakePhoto: () -> Unit,
     onAnalyzeImage: () -> Unit,
     onRemoveImage: () -> Unit,
     homeCurrencyCode: String,
@@ -437,6 +432,7 @@ private fun ReconciliationDetails(
                     emphasizeAnalyze = nextStep == ReconciliationNextStep.ANALYZE_IMAGE,
                     onOpen = onOpenImage,
                     onChoose = onChooseImage,
+                    onTakePhoto = onTakePhoto,
                     onRemove = onRemoveImage,
                     onAnalyze = onAnalyzeImage,
                 )
@@ -1373,6 +1369,7 @@ private fun StatementImageActions(
     emphasizeAnalyze: Boolean,
     onOpen: () -> Unit,
     onChoose: () -> Unit,
+    onTakePhoto: () -> Unit,
     onRemove: () -> Unit,
     onAnalyze: () -> Unit,
 ) {
@@ -1397,10 +1394,18 @@ private fun StatementImageActions(
                     Text(stringResource(R.string.remove_statement_image), color = MaterialTheme.colorScheme.error)
                 }
             } else {
-                OutlinedButton(onClick = onChoose, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Image, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.add_statement_image))
+                // Same camera app as for receipts, or an existing image from the gallery.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onTakePhoto, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.take_photo))
+                    }
+                    OutlinedButton(onClick = onChoose, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Image, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.choose_image))
+                    }
                 }
             }
         }
@@ -1506,11 +1511,7 @@ private fun formatDate(value: Long): String =
     WallClock.date(value).format(dateFormatter)
 
 private fun formatInputMinor(value: Long, currencyCode: String): String =
-    NumberFormat.getNumberInstance(Locale.GERMANY).apply {
-        minimumFractionDigits = CurrencyAmount.fractionDigits(currencyCode)
-        maximumFractionDigits = CurrencyAmount.fractionDigits(currencyCode)
-        isGroupingUsed = false
-    }.format(BigDecimal.valueOf(value).movePointLeft(CurrencyAmount.fractionDigits(currencyCode)))
+    CurrencyAmount.formatInputMinor(value, currencyCode)
 
 private fun formatMinor(value: Long, currencyCode: String): String =
     CurrencyAmount.formatMinor(value, currencyCode)
