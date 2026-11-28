@@ -68,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -82,6 +83,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import de.shakie.billcheck.R
 import de.shakie.billcheck.data.ReceiptEntity
+import de.shakie.billcheck.data.displayName
 import de.shakie.billcheck.data.ReceiptWithItems
 import de.shakie.billcheck.data.ReconciliationWithLines
 import de.shakie.billcheck.data.StatementLineEntity
@@ -156,7 +158,8 @@ fun ReconciliationManagerDialog(
     }.orEmpty()
 
     Dialog(
-        onDismissRequest = onDismiss,
+        // Back from a statement's details returns to the list instead of closing everything.
+        onDismissRequest = { if (selected != null) selectedId = null else onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
@@ -859,7 +862,7 @@ private fun ReceiptOnlyCard(receipt: ReceiptEntity) {
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 fontWeight = FontWeight.SemiBold,
             )
-            Text(receipt.location, style = MaterialTheme.typography.titleMedium)
+            Text(receipt.displayName(LocalContext.current), style = MaterialTheme.typography.titleMedium)
             Text(
                 "#${receipt.checkNumber} · ${formatMinor(receipt.amountMinor, receipt.currencyCode)} · " +
                     formatDate(receipt.occurredAt),
@@ -1043,7 +1046,7 @@ private fun StatementLineCard(
             }
             matchedReceipt?.let {
                 Spacer(Modifier.height(8.dp))
-                Text("↳ ${it.location} · #${it.checkNumber} · ${formatMinor(it.amountMinor, it.currencyCode)}")
+                Text("↳ ${it.displayName(LocalContext.current)} · #${it.checkNumber} · ${formatMinor(it.amountMinor, it.currencyCode)}")
             }
             if (matchedReceipt == null && suggestedReceipt != null) {
                 Spacer(Modifier.height(8.dp))
@@ -1051,7 +1054,7 @@ private fun StatementLineCard(
                     stringResource(
                         R.string.ai_match_suggestion,
                         line.aiConfidence ?: 0,
-                        suggestedReceipt.location,
+                        suggestedReceipt.displayName(LocalContext.current),
                         suggestedReceipt.checkNumber,
                     ),
                     color = MaterialTheme.colorScheme.primary,
@@ -1117,7 +1120,7 @@ private fun CandidateDialog(
                         items(state.candidates, key = { it.receipt.id }) { candidate ->
                             Card(onClick = { onAssign(candidate.receipt) }) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                    Text(candidate.receipt.location, fontWeight = FontWeight.SemiBold)
+                                    Text(candidate.receipt.displayName(LocalContext.current), fontWeight = FontWeight.SemiBold)
                                     Text("#${candidate.receipt.checkNumber} · ${formatMinor(candidate.receipt.amountMinor, candidate.receipt.currencyCode)}")
                                     Text(
                                         "${formatDate(candidate.receipt.occurredAt)} · ${stringResource(R.string.candidate_score, candidate.score)}",
@@ -1184,7 +1187,8 @@ private fun StatementLineEditorDialog(
     }
     var currency by remember(existing?.id) { mutableStateOf(existing?.currencyCode ?: currencyCode) }
     var date by remember(existing?.id) { mutableStateOf(existing?.occurredOn?.let(::formatDate).orEmpty()) }
-    var invalid by remember(existing?.id) { mutableStateOf(false) }
+    var invalidAmount by remember(existing?.id) { mutableStateOf(false) }
+    var invalidDate by remember(existing?.id) { mutableStateOf(false) }
     var showCurrencyPicker by remember(existing?.id) { mutableStateOf(false) }
     var pendingNewCurrencyCode by remember(existing?.id) { mutableStateOf<String?>(null) }
     var pendingCurrencyRate by remember(existing?.id) { mutableStateOf("") }
@@ -1214,10 +1218,13 @@ private fun StatementLineEditorDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             amount,
-                            { amount = it; invalid = false },
+                            { amount = it; invalidAmount = false },
                             label = { Text(stringResource(R.string.amount_in_currency, currency)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            isError = invalid,
+                            isError = invalidAmount,
+                            supportingText = if (invalidAmount) {
+                                { Text(stringResource(R.string.invalid_amount)) }
+                            } else null,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         TripCurrencySelector(
@@ -1225,7 +1232,7 @@ private fun StatementLineEditorDialog(
                             currencyCodes = currencyCodes,
                             onCurrencySelected = {
                                 currency = it
-                                invalid = false
+                                invalidAmount = false
                             },
                             onAddCurrencyRequested = { showCurrencyPicker = true },
                         )
@@ -1234,10 +1241,10 @@ private fun StatementLineEditorDialog(
                 item {
                     OutlinedTextField(
                         date,
-                        { date = it; invalid = false },
+                        { date = it; invalidDate = false },
                         label = { Text(stringResource(R.string.statement_date)) },
-                        isError = invalid,
-                        supportingText = if (invalid) ({ Text(stringResource(R.string.invalid_date)) }) else null,
+                        isError = invalidDate,
+                        supportingText = if (invalidDate) ({ Text(stringResource(R.string.invalid_date)) }) else null,
                     )
                 }
             }
@@ -1247,9 +1254,9 @@ private fun StatementLineEditorDialog(
             TextButton(onClick = {
                 val parsedDate = parseDate(date)
                 if (date.isNotBlank() && parsedDate == null) {
-                    invalid = true
+                    invalidDate = true
                 } else if (!onSave(description, check, amount, currency, parsedDate)) {
-                    invalid = true
+                    invalidAmount = true
                 }
             }) { Text(stringResource(R.string.save)) }
         },
@@ -1322,7 +1329,7 @@ private fun StatementLineEditorDialog(
                         pendingCurrencyRateInvalid = true
                     } else if (onAddTripCurrency(newCode, validRate, pendingCurrencyDaily)) {
                         currency = newCode
-                        invalid = false
+                        invalidAmount = false
                         pendingNewCurrencyCode = null
                     }
                 }) { Text(stringResource(R.string.trip_currency_add)) }

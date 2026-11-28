@@ -293,7 +293,7 @@ class BillCheckRepository(database: BillCheckDatabase) {
         requireNotNull(dao.getTripWithCurrencies(tripId)) { "Trip no longer exists" }
         val batchId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
-        dao.replaceVisibleBatchImports(
+        dao.appendBatchImports(
             tripId,
             imageUris.distinct().mapIndexed { index, imageUri ->
                 BatchReceiptImportEntity(
@@ -320,8 +320,8 @@ class BillCheckRepository(database: BillCheckDatabase) {
     suspend fun retryBatchReceiptImport(itemId: String) =
         dao.retryBatchImport(itemId, System.currentTimeMillis())
 
-    suspend fun cancelBatchReceiptImports(batchId: String) =
-        dao.cancelPendingBatchImports(batchId, System.currentTimeMillis())
+    suspend fun cancelBatchReceiptImports(tripId: String) =
+        dao.cancelPendingBatchImportsForTrip(tripId, System.currentTimeMillis())
 
     suspend fun dismissBatchReceiptImports(tripId: String) =
         dao.dismissVisibleBatchImports(tripId)

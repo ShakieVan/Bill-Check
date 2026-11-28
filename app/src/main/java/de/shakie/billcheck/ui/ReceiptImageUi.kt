@@ -2,6 +2,7 @@ package de.shakie.billcheck.ui
 
 import android.graphics.ImageDecoder
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -79,6 +80,8 @@ fun ReceiptImageReview(
     onUnlink: (() -> Unit)? = null,
 ) {
     var showFullscreenImage by remember(imageUri) { mutableStateOf(false) }
+    // The review replaces the dashboard; without this the back key left the whole app.
+    BackHandler(onBack = onClose)
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -316,15 +316,19 @@ object HybridOcrPageBuilder {
         return OcrBounds(left.coerceAtMost(bounds.right), bounds.top, right.coerceAtMost(bounds.right), bounds.bottom)
     }
 
-    private fun proportionalBounds(
+    internal fun proportionalBounds(
         bounds: OcrNormalizedBounds?,
         start: Int,
         endExclusive: Int,
         totalLength: Int,
     ): OcrNormalizedBounds? {
         if (bounds == null || bounds.width <= 0f || totalLength <= 0) return bounds
-        val left = bounds.left + bounds.width * start / totalLength
-        val right = bounds.left + bounds.width * endExclusive / totalLength
+        // Float rounding can land just beyond the line, e.g. 1.0000001 at the image edge,
+        // which OcrNormalizedBounds rejects. Clamp to the line like the pixel variant does.
+        val left = (bounds.left + bounds.width * start / totalLength)
+            .coerceIn(bounds.left, bounds.right)
+        val right = (bounds.left + bounds.width * endExclusive / totalLength)
+            .coerceIn(left, bounds.right)
         return OcrNormalizedBounds(left, bounds.top, right, bounds.bottom)
     }
 

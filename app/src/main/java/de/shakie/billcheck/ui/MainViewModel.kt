@@ -513,11 +513,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun enqueueBatchReceiptImages(tripId: String, imageUris: List<String>) {
         if (imageUris.isEmpty()) return
-        val previousJob = batchReceiptJob
-        previousJob?.cancel()
-        batchReceiptJob = null
+        // A running batch keeps going; its loop picks up the new images after the current ones.
         viewModelScope.launch {
-            previousJob?.cancelAndJoin()
             repository.enqueueBatchReceiptImports(tripId, imageUris)
             kickBatchReceiptProcessing()
         }
@@ -530,13 +527,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun cancelBatchReceiptImports(batchId: String) {
+    fun cancelBatchReceiptImports(tripId: String) {
         val previousJob = batchReceiptJob
         previousJob?.cancel()
         batchReceiptJob = null
         viewModelScope.launch {
             previousJob?.cancelAndJoin()
-            repository.cancelBatchReceiptImports(batchId)
+            repository.cancelBatchReceiptImports(tripId)
             kickBatchReceiptProcessing()
         }
     }
@@ -923,7 +920,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkForAppUpdate(force: Boolean) {
-        if (_appUpdate.value.status == AppUpdateStatus.CHECKING) return
+        val current = _appUpdate.value.status
+        if (current == AppUpdateStatus.CHECKING || current == AppUpdateStatus.DOWNLOADING) return
+        // Every return to the app (also from the installer settings) triggers the automatic
+        // check. Outside its daily slot it must leave the shown state alone.
+        if (!force && !appUpdateManager.isAutomaticCheckDue()) return
         viewModelScope.launch {
             _appUpdate.value = AppUpdateState(status = AppUpdateStatus.CHECKING)
             val result = appUpdateManager.check(force)

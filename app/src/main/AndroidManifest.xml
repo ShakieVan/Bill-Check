@@ -23,6 +23,7 @@
         android:theme="@style/Theme.BillCheck">
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density"
             android:exported="true"
             android:launchMode="singleTop">
             <intent-filter>

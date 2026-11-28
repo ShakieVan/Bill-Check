@@ -206,15 +206,32 @@ interface BillCheckDao {
     )
     suspend fun cancelPendingBatchImportsForTrip(tripId: String, updatedAt: Long)
 
+    @Query(
+        "UPDATE batch_receipt_imports SET dismissed = 1 " +
+            "WHERE tripId = :tripId AND status NOT IN ('QUEUED', 'PROCESSING')",
+    )
+    suspend fun dismissFinishedBatchImports(tripId: String)
+
+    @Query(
+        "SELECT MAX(sortPosition) FROM batch_receipt_imports " +
+            "WHERE tripId = :tripId AND dismissed = 0",
+    )
+    suspend fun maxVisibleBatchSortPosition(tripId: String): Int?
+
+    /**
+     * Adds a further batch without touching images that are still waiting: a second
+     * multi-selection used to cancel them silently. Finished entries of earlier batches leave
+     * the progress card, and the new images are numbered after the ones still shown.
+     */
     @Transaction
-    suspend fun replaceVisibleBatchImports(
+    suspend fun appendBatchImports(
         tripId: String,
         items: List<BatchReceiptImportEntity>,
     ) {
         require(items.all { it.tripId == tripId })
-        cancelPendingBatchImportsForTrip(tripId, System.currentTimeMillis())
-        dismissVisibleBatchImports(tripId)
-        insertBatchImports(items)
+        dismissFinishedBatchImports(tripId)
+        val offset = (maxVisibleBatchSortPosition(tripId) ?: -1) + 1
+        insertBatchImports(items.map { it.copy(sortPosition = it.sortPosition + offset) })
     }
 
     @Query(
@@ -222,13 +239,6 @@ interface BillCheckDao {
             "updatedAt = :updatedAt WHERE id = :itemId",
     )
     suspend fun retryBatchImport(itemId: String, updatedAt: Long)
-
-    @Query(
-        "UPDATE batch_receipt_imports SET status = 'CANCELLED', " +
-            "message = NULL, updatedAt = :updatedAt " +
-            "WHERE batchId = :batchId AND status IN ('QUEUED', 'PROCESSING')",
-    )
-    suspend fun cancelPendingBatchImports(batchId: String, updatedAt: Long)
 
     @Query("UPDATE batch_receipt_imports SET message = NULL WHERE receiptId = :receiptId")
     suspend fun markBatchImportReviewed(receiptId: String)

@@ -401,4 +401,17 @@
     <string name="receipt_currency">Receipt currency</string>
     <string name="home_currency">Home currency</string>
     <string name="home_currency_new_trips_hint">Used only as the default for new trips. Existing trips and their totals remain unchanged.</string>
+    <string name="invalid_item_amount">Enter a valid amount for this item.</string>
+    <string name="receipt_untitled">Receipt %1$s-%2$s</string>
+    <string name="pdf_title">BILL CHECK – REPORT</string>
+    <string name="pdf_exported">Export: %1$s</string>
+    <string name="pdf_trip">TRIP: %1$s</string>
+    <string name="pdf_counts">Receipts: %1$d   Statements: %2$d</string>
+    <string name="pdf_totals">Exact total: %1$s   Rounded up: %2$d %3$s</string>
+    <string name="pdf_receipts">RECEIPTS:</string>
+    <string name="pdf_rate">Rate: 1 %1$s = %2$s %3$s</string>
+    <string name="pdf_tip">Tip: %1$s   Rate: 1 %2$s = %3$s %4$s</string>
+    <string name="pdf_statement">STATEMENT: %1$s</string>
+    <string name="pdf_ai_summary">AI SUMMARY:</string>
+    <string name="pdf_line_header">Date       Check        Amount         Status</string>
 </resources>

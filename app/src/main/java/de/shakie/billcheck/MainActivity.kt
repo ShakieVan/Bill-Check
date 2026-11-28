@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.net.Uri
 import android.content.Intent
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -136,6 +137,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.shakie.billcheck.data.ReceiptEntity
+import de.shakie.billcheck.data.displayName
 import de.shakie.billcheck.data.BatchReceiptImportEntity
 import de.shakie.billcheck.data.BatchReceiptImportStatus
 import de.shakie.billcheck.data.ReceiptReviewState
@@ -322,11 +324,21 @@ private fun BillCheckApp(
         }
     }
 
+    // The image currently under review stays untouched until a replacement really exists.
+    // Discarding it when "Retake" or "Other image" was tapped left a deleted image behind if
+    // that new selection was cancelled and the old one was then confirmed.
+    val showPendingImage: (String, Boolean) -> Unit = { newUri, isGalleryImport ->
+        pendingImportedImageUriString?.takeIf { it != newUri }?.let { previous ->
+            runCatching { imageStorage.discardImportedImage(Uri.parse(previous)) }
+        }
+        pendingImportedImageUriString = newUri.takeIf { isGalleryImport }
+        pendingImageUriString = newUri
+    }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         pendingCameraUri?.let { uri ->
             if (saved || imageStorage.hasImageData(uri)) {
                 runCatching { imageStorage.publishCameraImage(uri) }
-                pendingImageUriString = uri.toString()
+                showPendingImage(uri.toString(), false)
             } else {
                 runCatching { imageStorage.discardFailedCameraImage(uri) }
             }
@@ -341,8 +353,7 @@ private fun BillCheckApp(
                 runCatching { imageStorage.importGalleryImage(uri) }
                     .onSuccess { imported ->
                         if (importGeneration == galleryImportGeneration) {
-                            pendingImportedImageUriString = imported.toString()
-                            pendingImageUriString = imported.toString()
+                            showPendingImage(imported.toString(), true)
                         } else {
                             imageStorage.discardImportedImage(imported)
                         }
@@ -361,7 +372,7 @@ private fun BillCheckApp(
     val documentLauncher = rememberLauncherForActivityResult(OpenImageDocumentContract()) { uri ->
         if (uri != null) {
             imageStorage.persistPickedImageAccess(uri)
-            pendingImageUriString = uri.toString()
+            showPendingImage(uri.toString(), false)
         } else if (imageTargetReconciliationId != null) {
             showReconciliations = true
         }
@@ -428,7 +439,6 @@ private fun BillCheckApp(
         }
     }
     val takePhoto = {
-        discardPendingGalleryImport()
         runCatching { imageStorage.createCameraImage() }
             .onSuccess { uri ->
                 pendingCameraUriString = uri.toString()
@@ -438,12 +448,14 @@ private fun BillCheckApp(
         Unit
     }
     val chooseImage = {
-        discardPendingGalleryImport()
         galleryLauncher.launch(Unit)
     }
     val browseFolders = {
-        discardPendingGalleryImport()
         documentLauncher.launch(OpenImageDocumentContract.BILL_CHECK_FOLDER)
+    }
+
+    BackHandler(enabled = drawerState.isOpen) {
+        scope.launch { drawerState.close() }
     }
 
     LaunchedEffect(widgetAction) {
@@ -836,7 +848,7 @@ private fun BillCheckApp(
                 Text(
                     stringResource(
                         R.string.delete_receipt_confirm,
-                        receipt.location.ifBlank { stringResource(R.string.receipt) },
+                        receipt.displayName(LocalContext.current),
                     ),
                 )
             },
@@ -2312,7 +2324,7 @@ internal fun ReceiptCard(
                             },
                     ) {
                         Text(
-                            receipt.location.ifBlank { stringResource(R.string.add_receipt) },
+                            receipt.displayName(LocalContext.current),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
@@ -2562,18 +2574,27 @@ private fun TripEditorDialog(
     }
     var invalidTip by remember(stateKey) { mutableStateOf(false) }
     var invalidRate by remember(stateKey) { mutableStateOf(false) }
+    // Only rates looked up from this dialog are applied. A result left over from another
+    // dialog would otherwise overwrite a fixed rate as soon as the trip editor opens.
+    var requestedRateCodes by remember(stateKey) { mutableStateOf(emptySet<String>()) }
     val uriHandler = LocalUriHandler.current
+    val requestRate: (String) -> Unit = { code ->
+        requestedRateCodes = requestedRateCodes + code
+        onLookupRate(homeCurrencyCode, code)
+    }
 
     LaunchedEffect(exchangeRateLookup) {
         val success = exchangeRateLookup as? ExchangeRateLookupState.Success
-        if (success?.quote?.baseCurrencyCode == homeCurrencyCode) {
+        val target = success?.quote?.targetCurrencyCode
+        if (success?.quote?.baseCurrencyCode == homeCurrencyCode && target in requestedRateCodes) {
             currencies = currencies.map { currency ->
-                if (currency.code == success.quote.targetCurrencyCode) {
+                if (currency.code == target) {
                     currency.copy(rate = success.quote.targetUnitsPerBase)
                 } else {
                     currency
                 }
             }
+            requestedRateCodes = requestedRateCodes - target.orEmpty()
         }
     }
 
@@ -2648,9 +2669,9 @@ private fun TripEditorDialog(
                     mode = EditableExchangeRateMode.FIXED,
                     isDefault = false,
                 )
-                onLookupRate(homeCurrencyCode, entry.code)
+                requestRate(entry.code)
             },
-            onRefreshRate = { code -> onLookupRate(homeCurrencyCode, code) },
+            onRefreshRate = { code -> requestRate(code) },
         )
         TextButton(
             onClick = { uriHandler.openUri("https://www.exchangerate-api.com") },
@@ -2782,7 +2803,7 @@ internal fun BatchReceiptImportCard(
                 horizontalArrangement = Arrangement.End,
             ) {
                 if (running) {
-                    TextButton(onClick = { onCancel(items.first().batchId) }) {
+                    TextButton(onClick = { onCancel(items.first().tripId) }) {
                         Text(stringResource(R.string.cancel_remaining))
                     }
                 } else {
@@ -2852,6 +2873,7 @@ internal fun ReceiptEditorDialog(
     var invalidAmount by remember(stateKey) { mutableStateOf(false) }
     var invalidDate by remember(stateKey) { mutableStateOf(false) }
     var invalidTime by remember(stateKey) { mutableStateOf(false) }
+    var invalidItemIds by remember(stateKey) { mutableStateOf(emptySet<Long>()) }
     var showFullscreenImage by remember(stateKey, imageUri) { mutableStateOf(false) }
     var openTextSelectionWhenReady by remember(stateKey, imageUri) { mutableStateOf(false) }
     var showTextSelection by remember(stateKey, imageUri) { mutableStateOf(false) }
@@ -3162,6 +3184,11 @@ internal fun ReceiptEditorDialog(
             invalidDate = MainViewModel.parseReceiptDate(occurredOn) == null
             invalidTime = !validTimestamp && !invalidDate
             if (!validTimestamp) return@ScrollableEditorDialog
+            invalidItemIds = items.filter { item ->
+                (item.name.isNotBlank() || item.amountText.isNotBlank()) &&
+                    MainViewModel.parseMinor(item.amountText, receiptCurrencyCode) == null
+            }.mapTo(mutableSetOf()) { it.id }
+            if (invalidItemIds.isNotEmpty()) return@ScrollableEditorDialog
             invalidAmount = !onSave(
                 location,
                 check,
@@ -3676,6 +3703,7 @@ internal fun ReceiptEditorDialog(
                                             it[index] = item.copy(amountText = value)
                                         }
                                         invalidAmount = false
+                                        invalidItemIds = invalidItemIds - item.id
                                         protectAiItemField(index, ReceiptAiItemFieldKind.AMOUNT)
                                     },
                                     label = {
@@ -3686,6 +3714,10 @@ internal fun ReceiptEditorDialog(
                                             ),
                                         )
                                     },
+                                    isError = item.id in invalidItemIds,
+                                    supportingText = if (item.id in invalidItemIds) {
+                                        { Text(stringResource(R.string.invalid_item_amount)) }
+                                    } else null,
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier.fillMaxWidth(),

@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import de.shakie.billcheck.R
 import de.shakie.billcheck.domain.ReconciliationStatus
 import de.shakie.billcheck.domain.CurrencyAmount
 import de.shakie.billcheck.domain.MoneyCalculator
@@ -466,7 +467,7 @@ class DataTransferManager(
     }
 
     private fun exportPdf(uri: Uri, transfer: TransferPackage) {
-        val lines = buildPdfLines(transfer)
+        val lines = buildPdfLines(transfer).flatMap { wrapPdfLine(it, PDF_LINE_CHARS) }
         val document = PdfDocument()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
@@ -478,7 +479,7 @@ class DataTransferManager(
                 val page = document.startPage(PdfDocument.PageInfo.Builder(595, 842, pageIndex + 1).create())
                 page.canvas.drawColor(Color.WHITE)
                 pageLines.forEachIndexed { index, text ->
-                    page.canvas.drawText(text.take(96), 32f, 42f + index * 15f, paint)
+                    page.canvas.drawText(text, 32f, 42f + index * 15f, paint)
                 }
                 document.finishPage(page)
             }
@@ -490,63 +491,86 @@ class DataTransferManager(
     }
 
     private fun buildPdfLines(transfer: TransferPackage): List<String> = buildList {
-        add("BILL CHECK - REPORT")
-        add("Export: ${formatTimestamp(transfer.exportedAt)}")
+        add(context.getString(R.string.pdf_title))
+        add(context.getString(R.string.pdf_exported, formatTimestamp(transfer.exportedAt)))
         add("")
         transfer.trips.forEach { trip ->
-            add("TRIP: ${trip.name}")
-            add("Receipts: ${trip.receipts.size}   Statements: ${trip.reconciliations.size}")
+            add(context.getString(R.string.pdf_trip, trip.name))
+            add(context.getString(R.string.pdf_counts, trip.receipts.size, trip.reconciliations.size))
             val exact = trip.receipts.fold(0L) { total, receipt ->
                 Math.addExact(total, receipt.exactHomeMinor)
             }
             add(
-                "Exact total: ${formatMinor(exact, trip.homeCurrencyCode)}   " +
-                    "Rounded up: ${MoneyCalculator.roundedUpHomeMajor(exact, trip.homeCurrencyCode)} " +
+                context.getString(
+                    R.string.pdf_totals,
+                    formatMinor(exact, trip.homeCurrencyCode),
+                    MoneyCalculator.roundedUpHomeMajor(exact, trip.homeCurrencyCode),
                     trip.homeCurrencyCode,
+                ),
             )
             add("")
-            add("RECEIPTS:")
+            add(context.getString(R.string.pdf_receipts))
             trip.receipts.forEach { receipt ->
                 add(
                     "${formatDate(receipt.occurredAt).padEnd(10)} " +
-                        "${receipt.checkNumber.padEnd(12).take(12)} " +
+                        "${receipt.checkNumber.padEnd(12)} " +
                         "${formatMinor(receipt.amountMinor, receipt.currencyCode).padEnd(14)} " +
-                        receipt.location,
+                        receipt.location.ifBlank {
+                            receiptFallbackName(context, receipt.occurredAt)
+                        },
                 )
                 add(
-                    "  Rate: 1 ${trip.homeCurrencyCode} = ${receipt.exchangeRateSnapshot} " +
+                    "  " + context.getString(
+                        R.string.pdf_rate,
+                        trip.homeCurrencyCode,
+                        receipt.exchangeRateSnapshot,
                         receipt.currencyCode,
+                    ),
                 )
                 if (receipt.tipMinor > 0) {
                     add(
-                        "  Tip: ${formatMinor(receipt.tipMinor, receipt.tipCurrencyCode)}   " +
-                            "Rate: 1 ${trip.homeCurrencyCode} = ${receipt.tipExchangeRateSnapshot} " +
+                        "  " + context.getString(
+                            R.string.pdf_tip,
+                            formatMinor(receipt.tipMinor, receipt.tipCurrencyCode),
+                            trip.homeCurrencyCode,
+                            receipt.tipExchangeRateSnapshot,
                             receipt.tipCurrencyCode,
+                        ),
                     )
                 }
             }
             add("")
             trip.reconciliations.forEach { reconciliation ->
-                add("STATEMENT: ${reconciliation.title}")
+                add(context.getString(R.string.pdf_statement, reconciliation.title))
                 reconciliation.analysisSummary?.takeIf(String::isNotBlank)?.let { summary ->
-                    add("AI SUMMARY:")
+                    add(context.getString(R.string.pdf_ai_summary))
                     summary.lineSequence().forEach { add(it) }
                     add("")
                 }
-                add("Status       Date       Check        Amount       Description")
+                add(context.getString(R.string.pdf_line_header))
                 reconciliation.lines.forEach { line ->
                     add(
-                        "${line.status.padEnd(12).take(12)} " +
-                            "${formatDate(line.occurredOn).padEnd(10)} " +
-                            "${line.checkNumber.padEnd(12).take(12)} " +
-                            "${formatMinor(line.amountMinor, line.currencyCode).padEnd(12)} " +
-                            line.description,
+                        "${formatDate(line.occurredOn).padEnd(10)} " +
+                            "${line.checkNumber.padEnd(12)} " +
+                            "${formatMinor(line.amountMinor, line.currencyCode).padEnd(14)} " +
+                            context.getString(statusLabel(line.status)),
                     )
+                    line.description.takeIf(String::isNotBlank)?.let { add("  $it") }
                 }
                 add("")
             }
             add("-".repeat(72))
         }
+    }
+
+    private fun statusLabel(status: String): Int = when (status) {
+        ReconciliationStatus.CORRECT -> R.string.status_correct
+        ReconciliationStatus.UNCERTAIN -> R.string.status_uncertain
+        ReconciliationStatus.AMOUNT_MISMATCH -> R.string.status_amount_mismatch
+        ReconciliationStatus.CURRENCY_MISMATCH -> R.string.status_currency_mismatch
+        ReconciliationStatus.DATE_MISMATCH -> R.string.status_date_mismatch
+        ReconciliationStatus.ACCEPTED -> R.string.status_accepted
+        else -> R.string.status_not_found
     }
 
     private fun mimeType(uri: String): String =
@@ -571,5 +595,45 @@ class DataTransferManager(
         const val MANIFEST_ENTRY = "manifest.json"
         const val MAX_MANIFEST_BYTES = 10 * 1024 * 1024
         const val PDF_LINES_PER_PAGE = 50
+        const val PDF_LINE_CHARS = 96
     }
+}
+
+/**
+ * Breaks a report line at spaces so nothing is cut off at the page edge. Continuation lines
+ * keep the line's own indentation plus two spaces. Words longer than a line are split.
+ */
+internal fun wrapPdfLine(text: String, width: Int): List<String> {
+    if (text.length <= width) return listOf(text)
+    val indent = text.takeWhile { it == ' ' } + "  "
+    val result = mutableListOf<String>()
+    var current = StringBuilder(text.takeWhile { it == ' ' })
+    var currentHasWord = false
+    text.trimStart().split(' ').forEach { rawWord ->
+        var word = rawWord
+        while (true) {
+            val separator = if (currentHasWord) 1 else 0
+            if (current.length + separator + word.length <= width) {
+                if (currentHasWord) current.append(' ')
+                current.append(word)
+                currentHasWord = true
+                break
+            }
+            if (currentHasWord) {
+                result += current.toString()
+                current = StringBuilder(indent)
+                currentHasWord = false
+                continue
+            }
+            // A single word longer than the remaining line: split it.
+            val room = (width - current.length).coerceAtLeast(1)
+            current.append(word.take(room))
+            result += current.toString()
+            current = StringBuilder(indent)
+            word = word.drop(room)
+            if (word.isEmpty()) break
+        }
+    }
+    if (currentHasWord) result += current.toString()
+    return result
 }

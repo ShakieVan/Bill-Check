@@ -27,6 +27,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +58,11 @@ fun UpdateManagerDialog(
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val release = state.release
+    // Re-read after returning from the system settings where the permission is granted.
+    var canInstall by remember { mutableStateOf(UpdateInstallHelper.canRequestPackageInstalls(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        canInstall = UpdateInstallHelper.canRequestPackageInstalls(context)
+    }
     val progress = if (state.totalBytes > 0L) {
         (state.downloadedBytes.toFloat() / state.totalBytes).coerceIn(0f, 1f)
     } else {
@@ -131,7 +142,7 @@ fun UpdateManagerDialog(
                                 onClick = {
                                     val path = state.downloadedFilePath ?: return@Button
                                     try {
-                                        if (UpdateInstallHelper.canRequestPackageInstalls(context)) {
+                                        if (canInstall) {
                                             context.startActivity(UpdateInstallHelper.installIntent(context, File(path)))
                                         } else {
                                             context.startActivity(UpdateInstallHelper.installSettingsIntent(context))
@@ -143,14 +154,14 @@ fun UpdateManagerDialog(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    if (UpdateInstallHelper.canRequestPackageInstalls(context)) {
+                                    if (canInstall) {
                                         stringResource(R.string.update_install)
                                     } else {
                                         stringResource(R.string.update_open_install_settings)
                                     },
                                 )
                             }
-                            if (!UpdateInstallHelper.canRequestPackageInstalls(context)) {
+                            if (!canInstall) {
                                 Text(
                                     stringResource(R.string.update_install_permission),
                                     style = MaterialTheme.typography.bodySmall,

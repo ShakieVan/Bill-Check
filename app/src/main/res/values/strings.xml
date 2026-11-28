@@ -401,4 +401,17 @@
     <string name="receipt_currency">Währung des Belegs</string>
     <string name="home_currency">Heimatwährung</string>
     <string name="home_currency_new_trips_hint">Gilt nur als Vorgabe für neue Reisen. Bestehende Reisen und ihre Summen bleiben unverändert.</string>
+    <string name="invalid_item_amount">Bitte einen gültigen Betrag für diesen Posten eingeben.</string>
+    <string name="receipt_untitled">Beleg %1$s-%2$s</string>
+    <string name="pdf_title">BILL CHECK – BERICHT</string>
+    <string name="pdf_exported">Export: %1$s</string>
+    <string name="pdf_trip">REISE: %1$s</string>
+    <string name="pdf_counts">Belege: %1$d   Rechnungen: %2$d</string>
+    <string name="pdf_totals">Exakte Summe: %1$s   Aufgerundet: %2$d %3$s</string>
+    <string name="pdf_receipts">BELEGE:</string>
+    <string name="pdf_rate">Kurs: 1 %1$s = %2$s %3$s</string>
+    <string name="pdf_tip">Trinkgeld: %1$s   Kurs: 1 %2$s = %3$s %4$s</string>
+    <string name="pdf_statement">RECHNUNG: %1$s</string>
+    <string name="pdf_ai_summary">KI-ZUSAMMENFASSUNG:</string>
+    <string name="pdf_line_header">Datum      Check        Betrag         Status</string>
 </resources>

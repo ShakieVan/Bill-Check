@@ -24,6 +24,8 @@ class AppUpdateManager(context: Context) {
         }
     }
 
+    fun isAutomaticCheckDue(): Boolean = preferences.shouldCheck(System.currentTimeMillis())
+
     fun downloadedApkFor(release: UpdateRelease): File? = preferences.downloadedApkFor(release)
 
     suspend fun download(
