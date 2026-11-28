@@ -756,4 +756,3 @@ manuellen Durchsicht. Anschließend liefen Build, alle JVM-Tests und Lint.
 - Im Emulator geprüft: Startseite, Menü, Editor mit Datum/Uhrzeit/Trinkgeld,
   Abgleich mit Differenz, Filter, Zuordnung per Antippen, Löschen und
   Zurücksetzen mit Rückgängig, Einstellungen und dunkler Modus.
-
