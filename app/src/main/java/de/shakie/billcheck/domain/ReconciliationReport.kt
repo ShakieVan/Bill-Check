@@ -1,14 +1,5 @@
 package de.shakie.billcheck.domain
 
-data class ReconciliationReceiptContext(
-    val id: String,
-    val occurredAt: Long,
-    val location: String,
-    val checkNumber: String,
-    val amountMinor: Long,
-    val currencyCode: String,
-)
-
 data class VerifiedReconciliationEntry(
     val kind: String,
     val occurredAt: Long?,

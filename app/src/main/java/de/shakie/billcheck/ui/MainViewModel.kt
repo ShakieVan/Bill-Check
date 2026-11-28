@@ -33,6 +33,7 @@ import de.shakie.billcheck.domain.ExtractedStatement
 import de.shakie.billcheck.domain.ExtractedTranscriptLine
 import de.shakie.billcheck.domain.BatchReceiptExtractionMapper
 import de.shakie.billcheck.domain.NoReceiptTotalException
+import de.shakie.billcheck.domain.ReceiptSnapshotRules
 import de.shakie.billcheck.data.OcrPage
 import de.shakie.billcheck.data.GeminiModelInfo
 import de.shakie.billcheck.data.LocalAiAuthType
@@ -479,16 +480,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val occurredAt = parseReceiptDateTime(occurredOnText, occurredTimeText) ?: return false
         viewModelScope.launch {
             val old = existing.receipt
-            val tipMinor = when {
-                !addDefaultTip -> 0
-                old.tipMinor > 0 -> old.tipMinor
-                else -> trip.defaultTipMinor
-            }
-            val tipCurrencyCode = when {
-                tipMinor == 0L -> trip.homeCurrencyCode
-                old.tipMinor > 0 -> old.tipCurrencyCode
-                else -> trip.defaultTipCurrencyCode
-            }
+            val tip = ReceiptSnapshotRules.tipForEdit(
+                existingTipMinor = old.tipMinor,
+                existingTipCurrencyCode = old.tipCurrencyCode,
+                currentDefaultTipMinor = trip.defaultTipMinor,
+                currentDefaultTipCurrencyCode = trip.defaultTipCurrencyCode,
+                selected = addDefaultTip,
+            )
+            val tipMinor = tip.minor
+            // A receipt without tip stores the home currency, as new receipts do.
+            val tipCurrencyCode = if (tipMinor == 0L) trip.homeCurrencyCode else tip.currencyCode
             val tipCurrency = uiState.value.tripCurrencies.first { it.currencyCode == tipCurrencyCode }
             repository.updateReceipt(
                 trip = trip,
@@ -881,9 +882,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
-    /** Kept for callers compiled against the previous name. */
-    fun analyzeLocally(imageUri: String) = analyzeReceiptText(imageUri)
 
     fun continueWithLocalReceiptText(imageUri: String) {
         if ((_aiTranscript.value as? AiTranscriptState.Loading)?.imageUri != imageUri) return

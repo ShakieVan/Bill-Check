@@ -18,7 +18,6 @@ android {
         versionName = "0.4.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        vectorDrawables.useSupportLibrary = true
     }
 
     val signingPropertiesFile = rootProject.file("key.properties")
@@ -124,7 +123,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("androidx.room:room-runtime:2.8.4")
-    implementation("androidx.room:room-ktx:2.8.4")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     ksp("androidx.room:room-compiler:2.8.4")
 

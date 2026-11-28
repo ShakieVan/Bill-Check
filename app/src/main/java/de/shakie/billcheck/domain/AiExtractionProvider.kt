@@ -20,9 +20,7 @@ enum class AiSuggestionCertainty {
 
 enum class SuggestionSource {
     AI,
-    LOCAL_OCR,
     HISTORY,
-    MANUAL_IMAGE,
 }
 
 /**
@@ -95,9 +93,6 @@ data class ExtractedStatementLine(
     val amountText: String,
     val currencyCode: String,
     val occurredOn: String,
-    val suggestedReceiptId: String = "",
-    val matchConfidence: Int = 0,
-    val matchReason: String = "",
     val sourceDateText: String = "",
     val dateAmbiguous: Boolean = false,
 )
@@ -117,15 +112,12 @@ sealed interface AiExtractionResult {
 enum class AiDocumentType { RECEIPT, STATEMENT }
 
 interface AiExtractionProvider {
-    val id: String
-
     suspend fun extract(
         imageUri: Uri,
         documentType: AiDocumentType,
         expectedCurrencyCode: String,
         apiKey: String,
         model: String,
-        receiptContext: List<ReconciliationReceiptContext> = emptyList(),
     ): AiExtractionResult
 
     /**

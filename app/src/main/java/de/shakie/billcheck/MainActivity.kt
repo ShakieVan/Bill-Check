@@ -88,7 +88,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -105,7 +104,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
@@ -178,7 +176,6 @@ import de.shakie.billcheck.ui.TransferState
 import de.shakie.billcheck.ui.AppUpdateStatus
 import de.shakie.billcheck.ui.UpdateManagerDialog
 import de.shakie.billcheck.ui.ReconciliationManagerDialog
-import de.shakie.billcheck.ui.ReconciliationAnalysisState
 import de.shakie.billcheck.ui.CurrencyPickerDialog
 import de.shakie.billcheck.ui.EditableExchangeRateMode
 import de.shakie.billcheck.ui.EditableTripCurrency
@@ -192,15 +189,10 @@ import de.shakie.billcheck.ui.theme.BillCheckTheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
-import java.text.NumberFormat
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Currency
 import java.util.Locale
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.roundToInt
 
@@ -4434,8 +4426,6 @@ private fun FieldSuggestionMenu(
                                         suggestion.certainty.localizedLabel(),
                                     )
                                     SuggestionSource.HISTORY -> stringResource(R.string.history_suggestion_source)
-                                    SuggestionSource.LOCAL_OCR -> stringResource(R.string.local_ocr_suggestion_source)
-                                    SuggestionSource.MANUAL_IMAGE -> stringResource(R.string.image_selection_suggestion_source)
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
@@ -4654,14 +4644,6 @@ private fun formatMinor(minor: Long, currencyCode: String): String =
 private fun formatDate(epochMillis: Long): String = DateTimeFormatter
     .ofPattern("dd.MM., HH:mm", Locale.getDefault())
     .format(WallClock.dateTime(epochMillis))
-
-private fun formatRateDate(epochMillis: Long): String = DateTimeFormatter
-    .ofPattern("dd.MM.yyyy, HH:mm", Locale.getDefault())
-    .withZone(ZoneId.systemDefault())
-    .format(Instant.ofEpochMilli(epochMillis))
-
-private fun appendToken(existing: String, token: String): String =
-    listOf(existing.trim(), token.trim()).filter(String::isNotEmpty).joinToString(" ")
 
 private fun formatTokenLimit(value: Int): String = when {
     value >= 1_000_000 -> "${value / 1_000_000}M"

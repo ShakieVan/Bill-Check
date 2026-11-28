@@ -15,10 +15,6 @@ interface BillCheckDao {
     fun observeTrips(): Flow<List<TripEntity>>
 
     @Transaction
-    @Query("SELECT * FROM trips ORDER BY sortPosition")
-    fun observeTripsWithCurrencies(): Flow<List<TripWithCurrencies>>
-
-    @Transaction
     @Query("SELECT * FROM trips WHERE id = :tripId LIMIT 1")
     suspend fun getTripWithCurrencies(tripId: String): TripWithCurrencies?
 
@@ -102,12 +98,6 @@ interface BillCheckDao {
     @Transaction
     @Query("SELECT * FROM receipts WHERE tripId = :tripId ORDER BY occurredAt DESC, createdAt DESC")
     fun observeReceipts(tripId: String): Flow<List<ReceiptWithItems>>
-
-    @Query(
-        "SELECT currencyCode FROM receipts WHERE tripId = :tripId " +
-            "UNION SELECT tipCurrencyCode FROM receipts WHERE tripId = :tripId AND tipMinor > 0",
-    )
-    fun observeUsedReceiptCurrencyCodes(tripId: String): Flow<List<String>>
 
     @Transaction
     @Query("SELECT * FROM receipts WHERE tripId = :tripId ORDER BY occurredAt, createdAt")
@@ -305,14 +295,6 @@ interface BillCheckDao {
 
     @Query("SELECT * FROM receipts WHERE tripId = :tripId ORDER BY occurredAt DESC, createdAt DESC")
     suspend fun getReceipts(tripId: String): List<ReceiptEntity>
-
-    @Query(
-        "SELECT receipt_matches.* FROM receipt_matches " +
-            "INNER JOIN statement_lines ON statement_lines.id = receipt_matches.statementLineId " +
-            "INNER JOIN reconciliations ON reconciliations.id = statement_lines.reconciliationId " +
-            "WHERE reconciliations.tripId = :tripId",
-    )
-    suspend fun getTripMatches(tripId: String): List<ReceiptMatchEntity>
 
     @Query(
         "SELECT receipt_matches.* FROM receipt_matches " +

@@ -15,7 +15,6 @@ data class ValidatedStatementLine(
 )
 
 data class ValidatedExtractedStatement(
-    val title: String,
     val declaredTotalMinor: Long?,
     val declaredTotalCurrencyCode: String?,
     val lines: List<ValidatedStatementLine>,
@@ -105,7 +104,6 @@ object StatementExtractionValidator {
         }
         if (problems.isNotEmpty()) throw StatementExtractionValidationException(problems)
         return ValidatedExtractedStatement(
-            title = extracted.title.trim().take(MAX_TEXT_LENGTH),
             declaredTotalMinor = declaredTotalMinor,
             declaredTotalCurrencyCode = declaredCurrency,
             lines = lines,

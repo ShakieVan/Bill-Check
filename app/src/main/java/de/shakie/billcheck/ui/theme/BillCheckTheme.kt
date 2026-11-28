@@ -43,11 +43,6 @@ private val DarkColors = darkColorScheme(
     error = Color(0xFFFFB4AB),
 )
 
-val MatchGreen = Color(0xFF059669)
-val WarningYellow = Color(0xFFFACC15)
-val DifferenceOrange = Color(0xFFEA580C)
-val MissingRed = Color(0xFFDC2626)
-
 @Composable
 fun BillCheckTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

@@ -41,8 +41,6 @@ class BillCheckRepository(database: BillCheckDatabase) {
 
     fun tripCurrencies(tripId: String) = dao.observeTripCurrencies(tripId)
 
-    fun usedTripCurrencyCodes(tripId: String) = dao.observeUsedReceiptCurrencyCodes(tripId)
-
     fun receipts(tripId: String) = dao.observeReceipts(tripId)
 
     fun visibleBatchImports(tripId: String) = dao.observeVisibleBatchImports(tripId)
@@ -579,7 +577,6 @@ class BillCheckRepository(database: BillCheckDatabase) {
         }
         dao.applyExtractedStatement(
             reconciliation = reconciliation.copy(
-                title = reconciliation.title,
                 analysisSummary = null,
                 analysisUpdatedAt = null,
                 declaredTotalMinor = validated.declaredTotalMinor,

@@ -31,8 +31,6 @@ class AiSettingsStore(context: Context) {
             .apply()
     }
 
-    fun saveGemini(apiKey: String?, model: String) = save(AI_PROVIDER_GEMINI, apiKey, model)
-
     fun apiKey(): String? = apiKeyStore.getGeminiApiKey()
 
     fun clearApiKey() = apiKeyStore.clearGeminiApiKey()

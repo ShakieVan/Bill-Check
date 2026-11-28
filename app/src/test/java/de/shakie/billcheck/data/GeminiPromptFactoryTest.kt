@@ -1,7 +1,6 @@
 package de.shakie.billcheck.data
 
 import de.shakie.billcheck.domain.AiDocumentType
-import de.shakie.billcheck.domain.ReconciliationReceiptContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertFalse
@@ -41,20 +40,7 @@ class GeminiPromptFactoryTest {
 
     @Test
     fun statementPromptDoesNotExposeReceiptsToIndependentTranscription() {
-        val prompt = GeminiPromptFactory.create(
-            AiDocumentType.STATEMENT,
-            "EGP",
-            listOf(
-                ReconciliationReceiptContext(
-                    id = "receipt-5512",
-                    occurredAt = 0,
-                    location = "Sultana Restaurant",
-                    checkNumber = "5512",
-                    amountMinor = 31_332,
-                    currencyCode = "EGP",
-                ),
-            ),
-        )
+        val prompt = GeminiPromptFactory.create(AiDocumentType.STATEMENT, "EGP")
 
         assertFalse(prompt.contains("receipt-5512"))
         assertFalse(prompt.contains("amountMinor=31332"))

@@ -16,7 +16,6 @@ import de.shakie.billcheck.domain.ExtractedStatement
 import de.shakie.billcheck.domain.ExtractedStatementLine
 import de.shakie.billcheck.domain.ExtractedTranscriptLine
 import de.shakie.billcheck.domain.NormalizedBoundingBox
-import de.shakie.billcheck.domain.ReconciliationReceiptContext
 import de.shakie.billcheck.domain.ReceiptExtractionPlausibility
 import de.shakie.billcheck.domain.VerifiedReconciliationReport
 import java.io.ByteArrayOutputStream
@@ -36,7 +35,6 @@ class LocalAiExtractionProvider(
         it.openConnection() as HttpURLConnection
     },
 ) : AiExtractionProvider {
-    override val id: String = AI_PROVIDER_LOCAL
 
     override suspend fun extract(
         imageUri: Uri,
@@ -44,7 +42,6 @@ class LocalAiExtractionProvider(
         expectedCurrencyCode: String,
         apiKey: String,
         model: String,
-        receiptContext: List<ReconciliationReceiptContext>,
     ): AiExtractionResult = withContext(Dispatchers.IO) {
         val payload = readImagePayload(imageUri)
         val request = buildLocalExtractionRequest(
@@ -53,7 +50,6 @@ class LocalAiExtractionProvider(
             model = model,
             mimeType = payload.mimeType,
             imageBytes = payload.bytes,
-            receiptContext = receiptContext,
         )
         normalizeLocalExtraction(
             parseLocalExtractionResponse(documentType, execute(request, apiKey)),
@@ -169,7 +165,6 @@ internal fun buildLocalExtractionRequest(
     model: String,
     mimeType: String,
     imageBytes: ByteArray,
-    receiptContext: List<ReconciliationReceiptContext> = emptyList(),
 ): JSONObject {
     val safeModel = model.trim().takeIf { it.isNotEmpty() && it.length <= 200 }
         ?: error("Invalid local AI model name")
@@ -178,7 +173,7 @@ internal fun buildLocalExtractionRequest(
     } else {
         JSONObject(LOCAL_STATEMENT_SCHEMA)
     }
-    val prompt = GeminiPromptFactory.create(documentType, expectedCurrencyCode, receiptContext)
+    val prompt = GeminiPromptFactory.create(documentType, expectedCurrencyCode)
     val content = JSONArray()
         .put(JSONObject().put("type", "text").put("text", prompt))
         .put(

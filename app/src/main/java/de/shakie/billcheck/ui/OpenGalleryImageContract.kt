@@ -4,16 +4,14 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.MediaStore
 import androidx.activity.result.contract.ActivityResultContract
 
 /** Opens the device's normal gallery-style image chooser (Samsung Gallery on Samsung devices). */
 class OpenGalleryImageContract : ActivityResultContract<Unit, Uri?>() {
     override fun createIntent(context: Context, input: Unit): Intent {
-        val galleryIntent = Intent(
-            Intent.ACTION_PICK,
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-        ).apply {
+        // Intent(ACTION_PICK, uri) followed by setType dropped the URI again; this is the
+        // intent that was effectively sent all along.
+        val galleryIntent = Intent(Intent.ACTION_PICK).apply {
             type = "image/*"
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -32,10 +30,7 @@ class OpenGalleryImageContract : ActivityResultContract<Unit, Uri?>() {
 /** Same gallery-first behavior as [OpenGalleryImageContract], but enables multi-selection. */
 class OpenMultipleGalleryImagesContract : ActivityResultContract<Unit, List<Uri>>() {
     override fun createIntent(context: Context, input: Unit): Intent {
-        val galleryIntent = Intent(
-            Intent.ACTION_PICK,
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-        ).apply {
+        val galleryIntent = Intent(Intent.ACTION_PICK).apply {
             type = "image/*"
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

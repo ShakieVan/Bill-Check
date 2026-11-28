@@ -11,7 +11,6 @@ import de.shakie.billcheck.domain.AiExtractionResult
 import de.shakie.billcheck.domain.ExtractedStatement
 import de.shakie.billcheck.domain.ExtractedStatementLine
 import de.shakie.billcheck.domain.ExtractedTranscriptLine
-import de.shakie.billcheck.domain.ReconciliationReceiptContext
 import de.shakie.billcheck.domain.VerifiedReconciliationReport
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
@@ -22,7 +21,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class GeminiAiExtractionProvider(private val context: Context) : AiExtractionProvider {
-    override val id: String = "gemini"
 
     override suspend fun extract(
         imageUri: Uri,
@@ -30,10 +28,9 @@ class GeminiAiExtractionProvider(private val context: Context) : AiExtractionPro
         expectedCurrencyCode: String,
         apiKey: String,
         model: String,
-        receiptContext: List<ReconciliationReceiptContext>,
     ): AiExtractionResult = withContext(Dispatchers.IO) {
         val payload = readImagePayload(imageUri)
-        val request = buildRequest(documentType, expectedCurrencyCode, payload, receiptContext)
+        val request = buildRequest(documentType, expectedCurrencyCode, payload)
         normalizeLocalExtraction(parseResponse(documentType, execute(request, apiKey, model)))
     }
 
@@ -98,10 +95,9 @@ class GeminiAiExtractionProvider(private val context: Context) : AiExtractionPro
         documentType: AiDocumentType,
         expectedCurrencyCode: String,
         payload: ImagePayload,
-        receiptContext: List<ReconciliationReceiptContext>,
     ): JSONObject {
         val schema = if (documentType == AiDocumentType.RECEIPT) receiptSchema() else statementSchema()
-        val prompt = GeminiPromptFactory.create(documentType, expectedCurrencyCode, receiptContext)
+        val prompt = GeminiPromptFactory.create(documentType, expectedCurrencyCode)
         return JSONObject().apply {
             put(
                 "system_instruction",

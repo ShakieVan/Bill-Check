@@ -1,7 +1,6 @@
 package de.shakie.billcheck.data
 
 import de.shakie.billcheck.domain.AiDocumentType
-import de.shakie.billcheck.domain.ReconciliationReceiptContext
 
 internal object GeminiPromptFactory {
     val systemInstruction: String = """
@@ -14,7 +13,6 @@ internal object GeminiPromptFactory {
     fun create(
         documentType: AiDocumentType,
         expectedCurrencyCode: String,
-        @Suppress("UNUSED_PARAMETER") receiptContext: List<ReconciliationReceiptContext> = emptyList(),
     ): String =
         when (documentType) {
             AiDocumentType.RECEIPT -> """

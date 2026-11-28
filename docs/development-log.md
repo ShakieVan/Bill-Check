@@ -700,3 +700,35 @@
 - Fehlschlag, der vermieden wurde: Die Erfassungszeitzone lässt sich aus alten
   Daten nicht zurückgewinnen. Für Belege mit echter Uhrzeit gibt es deshalb
   keine automatische Korrektur, nur für die zeitlosen Rechnungsdaten.
+
+## 28.11.2026 – Toter Code entfernt
+
+Jeder Fund wurde vor dem Entfernen per Volltextsuche über Haupt- und Testcode
+bestätigt; die Importliste stammt aus einem Skript und deckte sich mit der
+manuellen Durchsicht. Anschließend liefen Build, alle JVM-Tests und Lint.
+
+- Nie aufgerufen: `AiSettingsStore.saveGemini`, `MainViewModel.analyzeLocally`,
+  `BillCheckRepository.usedTripCurrencyCodes`, die DAO-Abfragen
+  `observeTripsWithCurrencies`, `observeUsedReceiptCurrencyCodes` und
+  `getTripMatches`, `formatRateDate`, `appendToken`, vier ungenutzte
+  Theme-Farben sowie `AiExtractionProvider.id`.
+- Tote Kette: Der Parameter `receiptContext` samt `ReconciliationReceiptContext`
+  wurde durch alle Provider gereicht, nie gesetzt und im Prompt bewusst
+  ignoriert. Der Test sichert weiterhin, dass der Rechnungsprompt keine
+  Belegdaten enthält.
+- Nie befüllt oder gelesen: `ExtractedStatementLine.suggestedReceiptId`,
+  `matchConfidence`, `matchReason`, `ValidatedExtractedStatement.title` und
+  sechs Zähler in `ReconciliationAudit`; die Vorschlagsquellen `LOCAL_OCR`
+  und `MANUAL_IMAGE` wurden nie erzeugt.
+- Die Trinkgeldregel stand doppelt im Code. `MainViewModel.updateReceipt`
+  nutzt jetzt `ReceiptSnapshotRules.tipForEdit`, die bisher nur getestet war.
+- 42 ungenutzte Texte (je Sprache), `backup_rules.xml` (ab API 31 ohne
+  Wirkung), die leere Abhängigkeit `room-ktx` (seit Room 2.7 ohne Klassen;
+  der Abhängigkeitsbaum ändert sich sonst nicht) und
+  `vectorDrawables.useSupportLibrary`.
+- Der Galerie-Intent übergab eine URI, die `setType` sofort wieder löschte;
+  der Code entspricht jetzt dem tatsächlich gesendeten Intent.
+- Elf nirgends verlinkte, veraltete Bildschirmfotos.
+- Bewusst behalten: Datenbankspalten (`imageStorageMode`, `matchedManually`,
+  KI-Vorschlagsspalten älterer Stände), deren Anzeige für importierte Altdaten
+  und `bill_check_v7.html`, das die README als fachliche Referenz führt.

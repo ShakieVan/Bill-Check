@@ -8,14 +8,8 @@ enum class StatementTotalCheck { MATCH, MISMATCH, UNAVAILABLE, CURRENCY_MISMATCH
 
 data class ReconciliationAudit(
     val recognizedLineCount: Int,
-    val matchedCorrectCount: Int,
-    val acceptedCount: Int,
     val recognizedLinesWithoutReceiptCount: Int,
     val receiptsWithoutRecognizedLineCount: Int,
-    val uncertainMatchCount: Int,
-    val amountMismatchCount: Int,
-    val currencyMismatchCount: Int,
-    val dateMismatchCount: Int,
     val invalidMatchCount: Int,
     val ambiguousDateCount: Int,
     val receiptsOutsideRecognizedDateRangeCount: Int,
@@ -95,16 +89,10 @@ object ReconciliationAuditor {
         }
         return ReconciliationAudit(
             recognizedLineCount = reconciliation.lines.size,
-            matchedCorrectCount = effectiveStatuses.count { it == ReconciliationStatus.CORRECT },
-            acceptedCount = effectiveStatuses.count { it == ReconciliationStatus.ACCEPTED },
             recognizedLinesWithoutReceiptCount = reconciliation.lines.count {
                 it.matches.isEmpty() && !it.line.acceptedWithoutReceipt
             },
             receiptsWithoutRecognizedLineCount = receipts.count { it.id !in currentMatchedIds },
-            uncertainMatchCount = effectiveStatuses.count { it == ReconciliationStatus.UNCERTAIN },
-            amountMismatchCount = effectiveStatuses.count { it == ReconciliationStatus.AMOUNT_MISMATCH },
-            currencyMismatchCount = effectiveStatuses.count { it == ReconciliationStatus.CURRENCY_MISMATCH },
-            dateMismatchCount = effectiveStatuses.count { it == ReconciliationStatus.DATE_MISMATCH },
             invalidMatchCount = reconciliation.lines.indices.count { index ->
                 reconciliation.lines[index].matches.isNotEmpty() &&
                     effectiveStatuses[index] == ReconciliationStatus.NOT_FOUND
