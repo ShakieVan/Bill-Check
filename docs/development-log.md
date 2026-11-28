@@ -205,8 +205,8 @@
 ## 29.08.2026 – Verbindungstest für lokalen KI-Server
 
 - Die Einstellungen um eine getrennte Konfiguration für den privaten,
-  OpenAI-kompatiblen KI-Endpunkt ergänzt. Voreingestellt sind
-  `https://ai.replinator.de/v1` und `qwen3.8-27b-q8`.
+  OpenAI-kompatiblen KI-Endpunkt ergänzt. Voreingestellt waren ein privater
+  Server und `qwen3.8-27b-q8` (seit 28.11.2026 ohne Voreinstellung).
 - Basic-Authentifizierung und Bearer-Token werden unterstützt; das jeweilige
   Geheimnis wird mit einem eigenen Android-Keystore-Schlüssel verschlüsselt.
 - Der Verbindungstest ruft ausschließlich `/v1/models` auf, misst die

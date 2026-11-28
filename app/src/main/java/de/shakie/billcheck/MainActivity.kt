@@ -160,6 +160,7 @@ import de.shakie.billcheck.ui.OpenImageDocumentContract
 import de.shakie.billcheck.ui.OpenGalleryImageContract
 import de.shakie.billcheck.ui.OpenMultipleGalleryImagesContract
 import de.shakie.billcheck.ui.ReceiptItemDraft
+import de.shakie.billcheck.ui.ScrollableEditorDialog
 import de.shakie.billcheck.ui.ReceiptImageReview
 import de.shakie.billcheck.ui.ReceiptThumbnail
 import de.shakie.billcheck.ui.FullscreenReceiptImage
@@ -480,6 +481,7 @@ private fun BillCheckApp(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet {
+              Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -525,6 +527,7 @@ private fun BillCheckApp(
                     },
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
+              }
             }
         },
     ) {
@@ -945,7 +948,9 @@ private fun BillCheckApp(
         )
         is TransferState.Error -> TransferMessageDialog(
             title = stringResource(R.string.transfer_error),
-            message = transfer.message.ifBlank { stringResource(R.string.transfer_error_message) },
+            message = listOf(stringResource(R.string.transfer_error_message), transfer.message)
+                .filter(String::isNotBlank)
+                .joinToString("\n\n"),
             onDismiss = viewModel::clearTransferState,
         )
     }
@@ -1131,7 +1136,12 @@ private fun BillCheckApp(
         is AiExtractionState.Error -> AlertDialog(
             onDismissRequest = viewModel::clearAiExtraction,
             title = { Text(stringResource(R.string.ai_failed)) },
-            text = { Text(stringResource(R.string.ai_failed_detail, extraction.message)) },
+            text = {
+                Text(
+                    stringResource(R.string.ai_failed_detail, extraction.message),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
             confirmButton = {
                 TextButton(onClick = viewModel::clearAiExtraction) { Text(stringResource(R.string.ok)) }
             },
@@ -1414,7 +1424,7 @@ private fun TransferMessageDialog(title: String, message: String, onDismiss: () 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(message) },
+        text = { Text(message, modifier = Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
     )
 }
@@ -1937,7 +1947,7 @@ private fun TripDrawerItem(
 @Composable
 private fun EmptyTrips(modifier: Modifier, onCreate: () -> Unit) {
     Column(
-        modifier = modifier.fillMaxSize().padding(32.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -4460,60 +4470,6 @@ private fun AiSuggestionCertainty?.localizedLabel(): String = stringResource(
         null -> R.string.ai_certainty_unknown
     },
 )
-
-@Composable
-private fun ScrollableEditorDialog(
-    title: String,
-    onDismiss: () -> Unit,
-    onSave: () -> Unit,
-    destructiveAction: (@Composable () -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.92f)
-                .imePadding(),
-            shape = RoundedCornerShape(28.dp),
-            tonalElevation = 6.dp,
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Text(
-                    title,
-                    modifier = Modifier.padding(24.dp, 22.dp, 24.dp, 14.dp),
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    content = content,
-                )
-                destructiveAction?.let { action ->
-                    HorizontalDivider()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        action()
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp, 8.dp, 16.dp, 12.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                    TextButton(onClick = onSave) { Text(stringResource(R.string.save)) }
-                }
-            }
-        }
-    }
-}
 
 private data class EditableReceiptItem(
     val id: Long,

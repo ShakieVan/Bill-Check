@@ -6,11 +6,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -82,8 +85,12 @@ fun ReceiptImageReview(
     var showFullscreenImage by remember(imageUri) { mutableStateOf(false) }
     // The review replaces the dashboard; without this the back key left the whole app.
     BackHandler(onBack = onClose)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    // The image takes the room the buttons leave; on short or landscape screens the page
+    // scrolls instead of squeezing the image to nothing.
+    val imageHeight = (maxHeight - REVIEW_CONTROLS_HEIGHT).coerceAtLeast(MIN_REVIEW_IMAGE_HEIGHT)
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -101,7 +108,7 @@ fun ReceiptImageReview(
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .height(imageHeight)
                 .clip(RoundedCornerShape(20.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { showFullscreenImage = true },
@@ -142,6 +149,7 @@ fun ReceiptImageReview(
             Text(stringResource(if (onUnlink == null) R.string.close_image_review else R.string.close))
         }
     }
+    }
     if (showFullscreenImage) {
         FullscreenReceiptImage(
             imageUri = imageUri.toString(),
@@ -149,6 +157,9 @@ fun ReceiptImageReview(
         )
     }
 }
+
+private val REVIEW_CONTROLS_HEIGHT = 380.dp
+private val MIN_REVIEW_IMAGE_HEIGHT = 240.dp
 
 @Composable
 fun ReceiptThumbnail(imageUri: String, modifier: Modifier = Modifier) {

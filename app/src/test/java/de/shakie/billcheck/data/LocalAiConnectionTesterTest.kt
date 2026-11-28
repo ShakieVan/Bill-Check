@@ -14,7 +14,7 @@ class LocalAiConnectionTesterTest {
     @Test
     fun basicAuthenticationLoadsConfiguredModel() = runTest {
         val connection = FakeHttpConnection(
-            URL("https://ai.replinator.de/v1/models"),
+            URL("https://ai.example.com/v1/models"),
             200,
             """{"data":[{"id":"qwen3.8-27b-q8"}]}""",
         )
@@ -22,7 +22,7 @@ class LocalAiConnectionTesterTest {
 
         val result = tester.test(
             LocalAiSettings(
-                baseUrl = "https://ai.replinator.de/v1/",
+                baseUrl = "https://ai.example.com/v1/",
                 model = "qwen3.8-27b-q8",
                 authType = LocalAiAuthType.BASIC,
                 username = "lmstudio",
@@ -39,14 +39,18 @@ class LocalAiConnectionTesterTest {
     @Test
     fun bearerAuthenticationReportsMissingConfiguredModel() = runTest {
         val connection = FakeHttpConnection(
-            URL("https://ai.replinator.de/v1/models"),
+            URL("https://ai.example.com/v1/models"),
             200,
             """{"data":[{"id":"another-model"}]}""",
         )
         val tester = LocalAiConnectionTester { connection }
 
         val result = tester.test(
-            LocalAiSettings(authType = LocalAiAuthType.BEARER),
+            LocalAiSettings(
+                baseUrl = "https://ai.example.com/v1",
+                model = "configured-model",
+                authType = LocalAiAuthType.BEARER,
+            ),
             "token-value",
         )
 
@@ -56,7 +60,7 @@ class LocalAiConnectionTesterTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun rejectsUnencryptedRemoteServerUrl() {
-        normalizeLocalAiBaseUrl("http://ai.replinator.de/v1")
+        normalizeLocalAiBaseUrl("http://ai.example.com/v1")
     }
 }
 

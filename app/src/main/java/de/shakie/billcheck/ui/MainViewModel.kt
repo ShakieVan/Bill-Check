@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.shakie.billcheck.BillCheckApplication
+import de.shakie.billcheck.R
 import de.shakie.billcheck.data.ReceiptEntity
 import de.shakie.billcheck.data.BatchReceiptImportEntity
 import de.shakie.billcheck.data.BatchReceiptImportStatus
@@ -31,6 +32,7 @@ import de.shakie.billcheck.domain.ExtractedReceipt
 import de.shakie.billcheck.domain.ExtractedStatement
 import de.shakie.billcheck.domain.ExtractedTranscriptLine
 import de.shakie.billcheck.domain.BatchReceiptExtractionMapper
+import de.shakie.billcheck.domain.NoReceiptTotalException
 import de.shakie.billcheck.data.OcrPage
 import de.shakie.billcheck.data.GeminiModelInfo
 import de.shakie.billcheck.data.LocalAiAuthType
@@ -278,7 +280,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val normalizedCurrencies = normalizeTripCurrencies(homeCurrencyCode, currencies) ?: return false
         viewModelScope.launch {
             val trip = repository.createTrip(
-                name = name,
+                name = name.ifBlank { text(R.string.trip_default_name) },
                 homeCurrencyCode = homeCurrencyCode,
                 currencies = normalizedCurrencies,
                 defaultTipMinor = defaultTipMinor,
@@ -419,7 +421,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             null
         }
-        val input = parseReceiptInput(amountText, itemDrafts, currency.currencyCode) ?: return false
+        val input = parseReceiptInput(
+            amountText,
+            itemDrafts,
+            currency.currencyCode,
+            text(R.string.receipt_item_default_name),
+        ) ?: return false
         val occurredAt = parseReceiptDateTime(occurredOnText, occurredTimeText) ?: return false
         viewModelScope.launch {
             val receiptRate = currentRate(trip, currency)
@@ -463,7 +470,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val trip = uiState.value.selectedTrip ?: return false
         val currency = uiState.value.tripCurrencies.firstOrNull { it.currencyCode == currencyCode }
             ?: return false
-        val input = parseReceiptInput(amountText, itemDrafts, currency.currencyCode) ?: return false
+        val input = parseReceiptInput(
+            amountText,
+            itemDrafts,
+            currency.currencyCode,
+            text(R.string.receipt_item_default_name),
+        ) ?: return false
         val occurredAt = parseReceiptDateTime(occurredOnText, occurredTimeText) ?: return false
         viewModelScope.launch {
             val old = existing.receipt
@@ -569,10 +581,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         runCatching {
             val tripWithCurrencies = requireNotNull(repository.tripWithCurrencies(item.tripId)) {
-                "Reise wurde gelöscht"
+                text(R.string.batch_error_trip_deleted)
             }
             val trip = tripWithCurrencies.trip
-            val runtime = requireNotNull(activeAiRuntime()) { "KI-Zugang ist nicht eingerichtet" }
+            val runtime = requireNotNull(activeAiRuntime()) { text(R.string.batch_error_no_ai) }
             val defaultCurrency = tripWithCurrencies.currencies.firstOrNull { it.isDefault }
                 ?: tripWithCurrencies.currencies.first()
             val extracted = aiRequestMutex.withLock {
@@ -589,6 +601,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 currencies = tripWithCurrencies.currencies,
                 fallbackOccurredAt = WallClock.fromInstant(item.createdAt),
                 existingReceipts = repository.receiptsForTrip(item.tripId).map { it.receipt },
+                defaultItemName = text(R.string.receipt_item_default_name),
             )
             val tipMinor = if (trip.defaultTipSelected) trip.defaultTipMinor else 0L
             val tipCurrency = tripWithCurrencies.currencies.firstOrNull {
@@ -630,7 +643,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repository.updateBatchReceiptImport(
                 item.copy(
                     status = BatchReceiptImportStatus.FAILED,
-                    message = error.message?.take(300) ?: error.javaClass.simpleName,
+                    message = if (error is NoReceiptTotalException) {
+                        text(R.string.batch_error_no_total)
+                    } else {
+                        error.message?.take(300) ?: error.javaClass.simpleName
+                    },
                     updatedAt = System.currentTimeMillis(),
                 ),
             )
@@ -1022,6 +1039,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         else -> currency.homeToCurrencyRate
     }
 
+    private fun text(resource: Int): String = getApplication<Application>().getString(resource)
+
     private fun refreshCurrencyPreferences() {
         currencyPreferences.value = CurrencyPreferences(
             homeCurrencyCode = homeCurrencySettingsStore.read(),
@@ -1037,7 +1056,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun createReconciliation(title: String, imageUri: String? = null) {
         val trip = uiState.value.selectedTrip ?: return
-        viewModelScope.launch { repository.createReconciliation(trip, title, imageUri) }
+        viewModelScope.launch {
+            repository.createReconciliation(
+                trip,
+                title.ifBlank { text(R.string.reconciliation_default_title) },
+                imageUri,
+            )
+        }
     }
 
     fun updateReconciliation(id: String, title: String, imageUri: String?) {
@@ -1159,6 +1184,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val credential = localAiSettingsStore.credential()?.takeIf(String::isNotBlank)
                     ?: return null
                 val localSettings = localAiSettingsStore.read()
+                if (localSettings.baseUrl.isBlank() || localSettings.model.isBlank()) return null
                 AiRuntime(localAiExtractionProvider, credential, localSettings.model)
             }
             AI_PROVIDER_GEMINI -> {
@@ -1178,13 +1204,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             totalText: String,
             drafts: List<ReceiptItemDraft>,
             currencyCode: String = "EUR",
+            defaultItemName: String = "",
         ): ParsedReceiptInput? {
             val items = buildList {
                 drafts.filterNot { it.name.isBlank() && it.amountText.isBlank() }.forEach { draft ->
                     val amountMinor = parseMinor(draft.amountText, currencyCode) ?: return null
                     add(
                         NewReceiptItem(
-                            name = draft.name.trim().ifBlank { "Posten" },
+                            name = draft.name.trim().ifBlank { defaultItemName },
                             amountMinor = amountMinor,
                         ),
                     )

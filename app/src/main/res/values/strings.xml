@@ -414,4 +414,13 @@
     <string name="pdf_statement">RECHNUNG: %1$s</string>
     <string name="pdf_ai_summary">KI-ZUSAMMENFASSUNG:</string>
     <string name="pdf_line_header">Datum      Check        Betrag         Status</string>
+    <string name="receipt_item_default_name">Posten</string>
+    <string name="reconciliation_default_title">Rechnung</string>
+    <string name="batch_error_trip_deleted">Die Reise wurde gelöscht.</string>
+    <string name="batch_error_no_ai">Die KI-Auswertung ist nicht eingerichtet.</string>
+    <string name="batch_error_no_total">Kein gültiger Gesamtbetrag erkannt.</string>
+    <string name="update_error_no_digest">GitHub liefert für diese APK keine SHA-256-Prüfsumme.</string>
+    <string name="update_error_size">Die heruntergeladene Dateigröße stimmt nicht.</string>
+    <string name="update_error_digest">Die SHA-256-Prüfsumme der APK stimmt nicht.</string>
+    <string name="update_error_store">Die APK konnte nicht übernommen werden.</string>
 </resources>

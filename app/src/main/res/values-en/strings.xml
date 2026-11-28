@@ -414,4 +414,13 @@
     <string name="pdf_statement">STATEMENT: %1$s</string>
     <string name="pdf_ai_summary">AI SUMMARY:</string>
     <string name="pdf_line_header">Date       Check        Amount         Status</string>
+    <string name="receipt_item_default_name">Item</string>
+    <string name="reconciliation_default_title">Statement</string>
+    <string name="batch_error_trip_deleted">The trip was deleted.</string>
+    <string name="batch_error_no_ai">AI recognition is not set up.</string>
+    <string name="batch_error_no_total">No valid total was recognized.</string>
+    <string name="update_error_no_digest">GitHub provides no SHA-256 checksum for this APK.</string>
+    <string name="update_error_size">The downloaded file size does not match.</string>
+    <string name="update_error_digest">The SHA-256 checksum of the APK does not match.</string>
+    <string name="update_error_store">The APK could not be stored.</string>
 </resources>

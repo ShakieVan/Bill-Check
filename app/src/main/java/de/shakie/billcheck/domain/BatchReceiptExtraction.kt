@@ -33,12 +33,16 @@ object BatchReceiptReviewReason {
     const val POSSIBLE_DUPLICATE = "POSSIBLE_DUPLICATE"
 }
 
+/** Neither a total nor a usable item sum was recognized; the UI shows a localized text. */
+class NoReceiptTotalException : IllegalStateException("No valid receipt total recognized")
+
 object BatchReceiptExtractionMapper {
     fun map(
         extracted: ExtractedReceipt,
         currencies: List<TripCurrencyEntity>,
         fallbackOccurredAt: Long,
         existingReceipts: List<ReceiptEntity>,
+        defaultItemName: String = "",
     ): BatchReceiptDraft {
         require(currencies.isNotEmpty()) { "Trip has no currencies" }
         val defaultCurrency = currencies.firstOrNull { it.isDefault } ?: currencies.first()
@@ -64,7 +68,7 @@ object BatchReceiptExtractionMapper {
                 null
             } else {
                 NewReceiptItem(
-                    name = formatBatchItemName(item.quantityText, item.name),
+                    name = formatBatchItemName(item.quantityText, item.name, defaultItemName),
                     amountMinor = amount,
                 )
             }
@@ -74,7 +78,7 @@ object BatchReceiptExtractionMapper {
             currency.currencyCode,
         )?.takeIf { it > 0 } ?: items.takeIf(List<NewReceiptItem>::isNotEmpty)?.fold(0L) {
             total, item -> Math.addExact(total, item.amountMinor)
-        }?.takeIf { it > 0 } ?: error("Kein gültiger Gesamtbetrag erkannt")
+        }?.takeIf { it > 0 } ?: throw NoReceiptTotalException()
 
         val occurredAt = parseOccurredAt(extracted, fallbackOccurredAt, reasons)
         if (extracted.location.isBlank()) reasons += BatchReceiptReviewReason.LOCATION_MISSING
@@ -146,11 +150,11 @@ object BatchReceiptExtractionMapper {
                 item.amountSuggestions.ambiguous
         }
 
-    private fun formatBatchItemName(quantity: String, name: String): String {
+    private fun formatBatchItemName(quantity: String, name: String, defaultName: String): String {
         val cleanQuantity = quantity.trim()
         val cleanName = name.trim()
         return when {
-            cleanQuantity.isBlank() -> cleanName.ifBlank { "Posten" }
+            cleanQuantity.isBlank() -> cleanName.ifBlank { defaultName }
             cleanName.isBlank() -> cleanQuantity
             else -> "$cleanQuantity × $cleanName"
         }

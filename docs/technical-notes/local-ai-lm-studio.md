@@ -3,8 +3,9 @@
 ## Verbindung
 
 Bill Check kann einen OpenAI-kompatiblen Endpunkt unabhängig von Gemini
-vorbereiten und mit `GET /v1/models` prüfen. Der voreingestellte Endpunkt ist
-`https://ai.replinator.de/v1`, das Modell `qwen3.8-27b-q8`. Basic- und
+vorbereiten und mit `GET /v1/models` prüfen. Endpunkt, Modell und Benutzername
+werden in den Einstellungen eingetragen; die App bringt bewusst keine
+Voreinstellung mit (bis v0.4.4 stand dort ein privater Server). Basic- und
 Bearer-Authentifizierung sind vorgesehen; das Geheimnis liegt verschlüsselt im
 Android Keystore. Ein Verbindungstest über den öffentlichen HTTPS-Endpunkt war
 auf dem Android-Emulator einschließlich Modellprüfung erfolgreich. Der

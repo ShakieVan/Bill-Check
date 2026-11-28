@@ -57,6 +57,7 @@ class LocalAiSettingsStore(context: Context) {
     }
 }
 
-const val DEFAULT_LOCAL_AI_BASE_URL = "https://ai.replinator.de/v1"
-const val DEFAULT_LOCAL_AI_MODEL = "qwen3.8-27b-q8"
-const val DEFAULT_LOCAL_AI_USERNAME = "lmstudio"
+// No server is preset: address, model and user name are entered in the settings.
+const val DEFAULT_LOCAL_AI_BASE_URL = ""
+const val DEFAULT_LOCAL_AI_MODEL = ""
+const val DEFAULT_LOCAL_AI_USERNAME = ""

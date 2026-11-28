@@ -1204,63 +1204,63 @@ private fun StatementLineEditorDialog(
             pendingCurrencyRateInvalid = false
         }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (existing == null) R.string.add_statement_line else R.string.edit_statement_line)) },
-        text = {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().imePadding(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                item { OutlinedTextField(description, { description = it }, label = { Text(stringResource(R.string.statement_description)) }) }
-                item { OutlinedTextField(check, { check = it }, label = { Text(stringResource(R.string.check_number)) }) }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            amount,
-                            { amount = it; invalidAmount = false },
-                            label = { Text(stringResource(R.string.amount_in_currency, currency)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            isError = invalidAmount,
-                            supportingText = if (invalidAmount) {
-                                { Text(stringResource(R.string.invalid_amount)) }
-                            } else null,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        TripCurrencySelector(
-                            selectedCurrencyCode = currency,
-                            currencyCodes = currencyCodes,
-                            onCurrencySelected = {
-                                currency = it
-                                invalidAmount = false
-                            },
-                            onAddCurrencyRequested = { showCurrencyPicker = true },
-                        )
-                    }
-                }
-                item {
-                    OutlinedTextField(
-                        date,
-                        { date = it; invalidDate = false },
-                        label = { Text(stringResource(R.string.statement_date)) },
-                        isError = invalidDate,
-                        supportingText = if (invalidDate) ({ Text(stringResource(R.string.invalid_date)) }) else null,
-                    )
-                }
+    ScrollableEditorDialog(
+        title = stringResource(if (existing == null) R.string.add_statement_line else R.string.edit_statement_line),
+        onDismiss = onDismiss,
+        onSave = {
+            val parsedDate = parseDate(date)
+            if (date.isNotBlank() && parsedDate == null) {
+                invalidDate = true
+            } else if (!onSave(description, check, amount, currency, parsedDate)) {
+                invalidAmount = true
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-        confirmButton = {
-            TextButton(onClick = {
-                val parsedDate = parseDate(date)
-                if (date.isNotBlank() && parsedDate == null) {
-                    invalidDate = true
-                } else if (!onSave(description, check, amount, currency, parsedDate)) {
-                    invalidAmount = true
-                }
-            }) { Text(stringResource(R.string.save)) }
-        },
-    )
+    ) {
+        OutlinedTextField(
+            description,
+            { description = it },
+            label = { Text(stringResource(R.string.statement_description)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            check,
+            { check = it },
+            label = { Text(stringResource(R.string.check_number)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            amount,
+            { amount = it; invalidAmount = false },
+            label = { Text(stringResource(R.string.amount_in_currency, currency)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            isError = invalidAmount,
+            supportingText = if (invalidAmount) {
+                { Text(stringResource(R.string.invalid_amount)) }
+            } else null,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        TripCurrencySelector(
+            selectedCurrencyCode = currency,
+            currencyCodes = currencyCodes,
+            onCurrencySelected = {
+                currency = it
+                invalidAmount = false
+            },
+            onAddCurrencyRequested = { showCurrencyPicker = true },
+        )
+        OutlinedTextField(
+            date,
+            { date = it; invalidDate = false },
+            label = { Text(stringResource(R.string.statement_date)) },
+            placeholder = { Text(stringResource(R.string.date_example)) },
+            isError = invalidDate,
+            supportingText = if (invalidDate) ({ Text(stringResource(R.string.invalid_date)) }) else null,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     if (showCurrencyPicker) {
         CurrencyPickerDialog(
             selectedCurrencyCode = currency,

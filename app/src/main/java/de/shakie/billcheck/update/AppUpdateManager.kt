@@ -1,6 +1,7 @@
 package de.shakie.billcheck.update
 
 import android.content.Context
+import de.shakie.billcheck.R
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -34,7 +35,7 @@ class AppUpdateManager(context: Context) {
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         if (Sha256Digests.parse(asset.digest) == null) {
-            throw IllegalStateException("GitHub liefert für diese APK keine SHA-256-Prüfsumme.")
+            throw IllegalStateException(applicationContext.getString(R.string.update_error_no_digest))
         }
         val directory = File(applicationContext.filesDir, "updates/${safe(release.tagName)}")
         val target = File(directory, safe(asset.name))
@@ -66,14 +67,14 @@ class AppUpdateManager(context: Context) {
                     }
                 }
                 if (asset.sizeBytes > 0 && partial.length() != asset.sizeBytes) {
-                    throw IllegalStateException("Die heruntergeladene Dateigröße stimmt nicht.")
+                    throw IllegalStateException(applicationContext.getString(R.string.update_error_size))
                 }
             }
             if (!Sha256Digests.verify(partial, asset.digest)) {
-                throw IllegalStateException("Die SHA-256-Prüfsumme der APK stimmt nicht.")
+                throw IllegalStateException(applicationContext.getString(R.string.update_error_digest))
             }
             target.delete()
-            if (!partial.renameTo(target)) throw IllegalStateException("Die APK konnte nicht übernommen werden.")
+            if (!partial.renameTo(target)) throw IllegalStateException(applicationContext.getString(R.string.update_error_store))
             preferences.saveDownloadedApk(release, target)
             target
         } catch (throwable: Throwable) {
