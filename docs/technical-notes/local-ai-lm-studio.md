@@ -52,6 +52,56 @@ Gesamtsumme.
 Dateinamen und extrahierte Inhalte bleiben ausschließlich im privaten
 Testdaten-Repository.
 
+## Privater Bildtest vom 04.12.2026: Qwen4 35B A3B
+
+Dieselben 25 privaten Bilder wurden ausschließlich über `127.0.0.1` gegen das
+neu installierte Qwen4 35B A3B (Q4_K_M, LM-Studio-Kennung `qwen4-35b-a3b`)
+ausgewertet. Lauf A wiederholt Prompt und einfaches Schema vom 29.08.2026 und
+ist direkt mit den damaligen Qwen3.8-Werten vergleichbar. Lauf B bildet die
+Anfrage der App v0.5.0 nach: Prompt aus `GeminiPromptFactory`, striktes Schema
+mit Kandidaten und Fundstellen aus `LocalAiExtractionProvider`. Sollwerte sind
+die am 29.08.2026 am Original geprüften Ergebnisse; Beträge und Checknummern
+wurden wie im Adapter normalisiert.
+
+| Kennzahl | Qwen3.8 27B Q8, Format 29.08. | Qwen4, Format 29.08. | Qwen4, App-Format |
+| --- | ---: | ---: | ---: |
+| Formal gültige Ergebnisse | 25/25 | 25/25 | 25/25 |
+| Median Einzelbeleg | 10,2 s | 3,5 s | 10,3 s |
+| Zwischen- / Endrechnung | 33,5 / 27,2 s | 16,5 / 14,0 s | 16,5 / 12,8 s |
+| Rechnungszeilen, Rechnungssummen | 26/26, 2/2 | 26/26, 2/2 | 26/26, 2/2 |
+| Belege: Checknummer | 23/23 | 16/23 | 23/23 |
+| Belege: Gesamtbetrag | 23/23 | 11/23 | 23/23 |
+| Belege: Datum | 23/23 | 21/23 | 22/23 |
+| Belege: Ort | 21/23 | 15/23 | 14/23 |
+| Belege: Währung | 23/23 | 23/23 | 5/23 |
+
+- Qwen4 ist mit dem Adapter technisch verträglich: Alle Antworten im App-Format
+  waren gültig und vollständig, jeder Kandidat hatte eine Fundstelle. In der
+  App genügt der Modellname `qwen4-35b-a3b`.
+- Das einfache Schema vom August überfordert Qwen4 bei Einzelbelegen (leere
+  Beträge und Checknummern, Präfixe, einmal Schemareste im Betrag). Mit Prompt
+  und belegstellengebundenen Kandidaten des App-Formats traten diese Fehler
+  nicht auf.
+- Das App-Format erzeugt je Beleg im Median 864 statt rund 100 Ausgabe-Tokens.
+  Der Geschwindigkeitsvorteil des Modells wird dadurch aufgezehrt.
+- Qwen4 gab zwei Rechnungsbeträge mit Tausendertrennzeichen zurück
+  (Muster `1,234.56`). `CurrencyAmount.parseMajorToMinor` lehnt zwei
+  Trennzeichen bewusst ab, und der `StatementExtractionValidator` verwirft
+  daraufhin die gesamte Rechnung. Bei Temperatur null ist das reproduzierbar;
+  die betroffene Endrechnung ließe sich mit Qwen4 derzeit nicht übernehmen.
+- Im App-Format blieb die Währung bei 18 von 23 Belegen leer, obwohl das
+  gedruckte Kürzel `LE` sichtbar ist, und der Ort bei neun Belegen mit lesbarem
+  Kopf. Falsche Orte oder Hotelnamen kamen im App-Format nicht mehr vor. Ein
+  Datum der Schreibweise `TTMMM'JJ` wurde mit vertauschtem Tag und Jahr gelesen.
+- Offen: Qwen3.8 wurde mit dem heutigen App-Format nicht erneut gemessen. Der
+  Prompt vom August nannte die erwartete Währung noch ohne die spätere Regel,
+  sie ohne sichtbaren Beleg leer zu lassen; damit lieferte auch Qwen4 23/23.
+  Ob die leeren Währungen und Orte am Modell oder am Prompt liegen, zeigt erst
+  der direkte Vergleich. Bis dahin bleibt Qwen3.8 die geprüfte Wahl.
+
+Rohdaten, Bericht und die wiederholbaren Skripte liegen im privaten
+Testdaten-Repository.
+
 ## Emulator-Durchstich vom 29.08.2026
 
 Die Debug-App wurde ausschließlich auf `emulator-5554` aktualisiert; ein
