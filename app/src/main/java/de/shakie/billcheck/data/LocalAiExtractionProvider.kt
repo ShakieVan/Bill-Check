@@ -1,8 +1,6 @@
 package de.shakie.billcheck.data
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.net.Uri
 import de.shakie.billcheck.domain.AiDocumentType
 import de.shakie.billcheck.domain.AiExtractionProvider
@@ -18,7 +16,6 @@ import de.shakie.billcheck.domain.ExtractedTranscriptLine
 import de.shakie.billcheck.domain.NormalizedBoundingBox
 import de.shakie.billcheck.domain.ReceiptExtractionPlausibility
 import de.shakie.billcheck.domain.VerifiedReconciliationReport
-import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Base64
@@ -117,46 +114,12 @@ class LocalAiExtractionProvider(
         }
     }
 
-    private fun readImagePayload(uri: Uri): ImagePayload {
-        val resolver = context.contentResolver
-        val mime = resolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: "image/jpeg"
-        val original = resolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error("Image cannot be opened")
-        if (original.size <= MAX_INLINE_BYTES) return ImagePayload(mime, original)
-
-        val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
-            val longest = maxOf(info.size.width, info.size.height)
-            if (longest > MAX_IMAGE_EDGE) {
-                val scale = MAX_IMAGE_EDGE.toFloat() / longest
-                decoder.setTargetSize(
-                    (info.size.width * scale).toInt().coerceAtLeast(1),
-                    (info.size.height * scale).toInt().coerceAtLeast(1),
-                )
-            }
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        }
-        return ImagePayload(
-            mimeType = "image/jpeg",
-            bytes = ByteArrayOutputStream().use { output ->
-                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 94, output)) {
-                    "Image conversion failed"
-                }
-                output.toByteArray()
-            },
-        )
-    }
+    private fun readImagePayload(uri: Uri): AiImagePayload = AiImagePayloadReader.read(context, uri)
 
     private fun parseLocalAiError(responseCode: Int, response: String): String = runCatching {
         val message = JSONObject(response).getJSONObject("error").getString("message")
         "Local AI HTTP $responseCode: $message"
     }.getOrDefault("Local AI HTTP $responseCode")
-
-    private data class ImagePayload(val mimeType: String, val bytes: ByteArray)
-
-    private companion object {
-        const val MAX_INLINE_BYTES = 18 * 1024 * 1024
-        const val MAX_IMAGE_EDGE = 3_072
-    }
 }
 
 internal fun buildLocalExtractionRequest(

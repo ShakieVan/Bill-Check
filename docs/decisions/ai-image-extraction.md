@@ -101,9 +101,18 @@ Schlüssel im Android Keystore. Klartextschlüssel gehören weder in Ressourcen,
 BuildConfig, Logs, Backups noch in Git.
 
 Die Auswertung sendet das Originalbild, solange es unter der Inline-Grenze
-liegt. Nur übergroße Dateien werden auf höchstens 3.072 Pixel Kantenlänge und
-JPEG-Qualität 94 verkleinert. Strukturierte JSON-Ausgabe begrenzt das Ergebnis
-auf die erwarteten Beleg- oder Rechnungsfelder.
+liegt und seine Bildpunkte bereits aufrecht stehen. Handykameras speichern ein
+Hochkantfoto meist quer und vermerken die Drehung nur als EXIF-Orientierung;
+der lokale Endpunkt wertet sie nicht aus, das Modell läse den Beleg dann um 90°
+gedreht. Ein solches Bild wird deshalb vor dem Senden aufrecht neu kodiert
+(`AiImagePayloadReader`, für Gemini und den lokalen Anbieter gemeinsam). Beim
+Neukodieren – wegen der Drehung oder weil die Datei übergroß ist – gilt
+JPEG-Qualität 94 und eine längste Kante von höchstens 4.096 Pixeln, sodass ein
+übliches 12-Megapixel-Foto seine volle Auflösung behält. Bis v0.5.0 wurden nur
+übergroße Dateien neu kodiert, auf höchstens 3.072 Pixel. Das gespeicherte
+Belegbild und das Galerieoriginal bleiben unverändert. Strukturierte
+JSON-Ausgabe begrenzt das Ergebnis auf die erwarteten Beleg- oder
+Rechnungsfelder.
 
 ## Fachliche Extraktionsregeln
 

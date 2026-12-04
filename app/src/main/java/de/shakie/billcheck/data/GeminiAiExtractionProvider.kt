@@ -1,8 +1,6 @@
 package de.shakie.billcheck.data
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.Base64
 import de.shakie.billcheck.domain.AiDocumentType
@@ -12,7 +10,6 @@ import de.shakie.billcheck.domain.ExtractedStatement
 import de.shakie.billcheck.domain.ExtractedStatementLine
 import de.shakie.billcheck.domain.ExtractedTranscriptLine
 import de.shakie.billcheck.domain.VerifiedReconciliationReport
-import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -94,7 +91,7 @@ class GeminiAiExtractionProvider(private val context: Context) : AiExtractionPro
     private fun buildRequest(
         documentType: AiDocumentType,
         expectedCurrencyCode: String,
-        payload: ImagePayload,
+        payload: AiImagePayload,
     ): JSONObject {
         val schema = if (documentType == AiDocumentType.RECEIPT) receiptSchema() else statementSchema()
         val prompt = GeminiPromptFactory.create(documentType, expectedCurrencyCode)
@@ -134,7 +131,7 @@ class GeminiAiExtractionProvider(private val context: Context) : AiExtractionPro
         }
     }
 
-    private fun buildTranscriptRequest(payload: ImagePayload): JSONObject = JSONObject().apply {
+    private fun buildTranscriptRequest(payload: AiImagePayload): JSONObject = JSONObject().apply {
         put(
             "system_instruction",
             JSONObject().put(
@@ -272,32 +269,7 @@ class GeminiAiExtractionProvider(private val context: Context) : AiExtractionPro
             ?: error("Gemini returned no structured text")
     }
 
-    private fun readImagePayload(uri: Uri): ImagePayload {
-        val resolver = context.contentResolver
-        val mime = resolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: "image/jpeg"
-        val original = resolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error("Image cannot be opened")
-        if (original.size <= MAX_INLINE_BYTES) return ImagePayload(mime, original)
-
-        val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
-            val longest = maxOf(info.size.width, info.size.height)
-            if (longest > MAX_IMAGE_EDGE) {
-                val scale = MAX_IMAGE_EDGE.toFloat() / longest
-                decoder.setTargetSize(
-                    (info.size.width * scale).toInt().coerceAtLeast(1),
-                    (info.size.height * scale).toInt().coerceAtLeast(1),
-                )
-            }
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        }
-        return ImagePayload(
-            mimeType = "image/jpeg",
-            bytes = ByteArrayOutputStream().use { output ->
-                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 94, output)) { "Image conversion failed" }
-                output.toByteArray()
-            },
-        )
-    }
+    private fun readImagePayload(uri: Uri): AiImagePayload = AiImagePayloadReader.read(context, uri)
 
     // Gemini's responseSchema accepts a narrower schema dialect than the OpenAI-compatible local
     // endpoint. Keep the response shape identical while omitting strict-only object keywords.
@@ -310,12 +282,8 @@ class GeminiAiExtractionProvider(private val context: Context) : AiExtractionPro
         "Gemini HTTP $responseCode: $message"
     }.getOrDefault("Gemini HTTP $responseCode")
 
-    private data class ImagePayload(val mimeType: String, val bytes: ByteArray)
-
     private companion object {
         const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-        const val MAX_INLINE_BYTES = 18 * 1024 * 1024
-        const val MAX_IMAGE_EDGE = 3_072
         const val MAX_STATEMENT_LINES = 1_000
         val MODEL_PATTERN = Regex("[A-Za-z0-9._-]{1,80}")
         val SCHEMA_STATEMENT = """

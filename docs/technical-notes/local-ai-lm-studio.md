@@ -126,22 +126,27 @@ allen vier Läufen bei 23 von 23 Belegen richtig.
   deutlich schlechter (Checknummer 16/23, Gesamtbetrag 11/23). Auch dieser Lauf
   verwendete die quer gespeicherten Dateien.
 
-### Offene Folgerungen
+### Folgerungen
 
-Noch nicht umgesetzt:
+Umgesetzt nach v0.5.0:
 
-- Die EXIF-Drehung vor dem Senden in die Bildpunkte einrechnen. Betroffen ist
-  die Bildvorbereitung in `LocalAiExtractionProvider` und
-  `GeminiAiExtractionProvider`. Ob Gemini die EXIF-Orientierung selbst
-  auswertet, ist ungeprüft. Zu klären ist dabei, auf welches Bild sich die
-  Rechtecke der Fundstellen in der Anzeige beziehen.
-- Bis dahin bleibt Qwen3.8 die geprüfte Wahl. Mit aufrechten Bildern ist Qwen4
-  eine deutlich schnellere Alternative mit etwas mehr leeren Feldern, die in
-  der App als prüfbedürftig erscheinen.
+- Die App rechnet die EXIF-Drehung vor dem Senden in die Bildpunkte ein
+  (`AiImagePayloadReader`, gemeinsam für den lokalen Anbieter und Gemini;
+  Einzelheiten in `decisions/ai-image-extraction.md`). Die Spalten „aufrecht“
+  entsprechen damit dem, was die App künftig sendet. Ob Gemini die
+  EXIF-Orientierung selbst auswertet, ist ungeprüft; die aufrechte Kopie
+  schadet dort nicht.
+
+Offen:
+
+- Bis eine Version mit dieser Änderung veröffentlicht ist, bleibt Qwen3.8 die
+  geprüfte Wahl. Mit aufrechten Bildern ist Qwen4 eine deutlich schnellere
+  Alternative mit etwas mehr leeren Feldern, die in der App als prüfbedürftig
+  erscheinen.
 - Unabhängig vom Modell: eindeutige Tausendertrennzeichen tolerieren, damit
   eine einzelne so formatierte Zeile nicht die ganze Rechnung verwirft, und
   eine in der Beschreibung stehende Checknummer übernehmen, wenn das Feld leer
-  ist.
+  ist. Mit aufrechten Bildern trat beides im Test nicht mehr auf.
 
 Rohdaten, Bericht, Sollwerte und die wiederholbaren Skripte liegen im privaten
 Testdaten-Repository.

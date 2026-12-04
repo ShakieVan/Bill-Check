@@ -756,3 +756,31 @@ manuellen Durchsicht. Anschließend liefen Build, alle JVM-Tests und Lint.
 - Im Emulator geprüft: Startseite, Menü, Editor mit Datum/Uhrzeit/Trinkgeld,
   Abgleich mit Differenz, Filter, Zuordnung per Antippen, Löschen und
   Zurücksetzen mit Rückgängig, Einstellungen und dunkler Modus.
+
+## 04.12.2026 – Bilder aufrecht an die KI senden
+
+- Anlass: Der private Bildtest (siehe
+  `technical-notes/local-ai-lm-studio.md`) zeigte, dass quer gespeicherte
+  Hochkantfotos mit EXIF-Orientierung gedreht beim lokalen Modell ankommen.
+  Dadurch fehlten Währungen, Mengen und auf einer Rechnung alle Checknummern;
+  mit aufrechten Bildern ordnete der Abgleich 22 statt 13 bis 14 von 22 Belegen
+  automatisch zu.
+- `AiImagePayloadReader` ersetzt die doppelte Bildvorbereitung in
+  `LocalAiExtractionProvider` und `GeminiAiExtractionProvider`. Ein Bild, dessen
+  EXIF-Orientierung die Bildpunkte dreht oder spiegelt (Werte 2 bis 8), wird
+  über `ImageDecoder` aufrecht dekodiert und als JPEG mit Qualität 94 gesendet.
+  Aufrechte Dateien bis 18 MB gehen weiterhin Byte für Byte hinaus.
+- Die Grenze beim Neukodieren liegt jetzt einheitlich bei 4.096 statt 3.072
+  Pixeln längster Kante, damit ein übliches 12-Megapixel-Foto durch die Drehung
+  keine Auflösung verliert.
+- Die Anzeige dekodiert Belegbilder ebenfalls über `ImageDecoder`, also
+  aufrecht. Die Rechtecke der KI-Fundstellen beziehen sich damit auf dasselbe
+  Bild wie die Anzeige; bisher galten sie bei solchen Fotos für das gedrehte
+  Bild.
+- Tests: `AiImagePayloadReaderTest` (JVM) für die Entscheidung je
+  EXIF-Orientierung, `AiImagePayloadReaderInstrumentedTest` auf dem Emulator
+  `BillCheck_Test_API_36` mit synthetischen Bildern: aufrechtes Bild bleibt
+  bytegleich, 90°- und 180°-Fotos kommen mit getauschten Kanten und richtig
+  liegenden Farbflächen an, die Kopie trägt keine Orientierung mehr.
+- Nicht geprüft: die vollständige Auswertung eines echten Fotos in der App
+  gegen einen Anbieter, und ob Gemini die EXIF-Orientierung selbst auswertet.
