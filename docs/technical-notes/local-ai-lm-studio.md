@@ -151,6 +151,52 @@ Offen:
 Rohdaten, Bericht, Sollwerte und die wiederholbaren Skripte liegen im privaten
 Testdaten-Repository.
 
+## Reasoning bei Qwen4 (05.12.2026)
+
+Die App sendet an den lokalen Endpunkt `reasoning_effort: none`. Geprüft
+wurde, was Qwen4 mit eingeschaltetem Reasoning leistet.
+
+### Stufen
+
+- Die Vorlage des Modells kennt nur `off`, `low`, `high` und `xhigh`; ohne
+  Angabe gilt `high`. Eine Stufe „medium“ gibt es nicht.
+- LM Studio nimmt über `/v1/chat/completions` die Werte `none`, `minimal`,
+  `low`, `medium`, `high` und `xhigh` an, unterscheidet für dieses Modell aber
+  nur aus (`none`) und an (alles andere, entspricht `high`): Bei Temperatur
+  null lieferten alle Werte außer `none` exakt dieselbe Antwort. LM Studios
+  eigene Schnittstelle nennt als unterstützte Einstellungen ausdrücklich nur
+  `off` und `on`. `xhigh` ist auf diesem Weg derzeit nicht erreichbar.
+
+### Messung mit aufrechten Bildern
+
+| Kennzahl | Qwen3.8, ohne | Qwen4, ohne | Qwen4, mit Reasoning |
+| --- | ---: | ---: | ---: |
+| Belege: Checknummer, Betrag, Währung und Datum richtig | 23/23 | 21/23 | 23/23 |
+| Belege: alle Felder richtig | 20/23 | 17/23 | 23/23 |
+| Rechnungszeilen vollständig richtig | 26/26 | 26/26 | 26/26 |
+| Belege automatisch zugeordnet (Abgleich nachgebildet) | 22/22 | 22/22 | 22/22 |
+| Median Einzelbeleg | 22,3 s | 11,4 s | 34,9 s |
+| Alle 25 Bilder | 9,6 min | 5,3 min | 17,8 min |
+| Ausgabe-Tokens je Beleg (Median), davon Reasoning | 1.067, 0 | 966, 0 | 3.544, 2.592 |
+
+- Mit Reasoning war Qwen4 der einzige Lauf ohne jede Abweichung bei den
+  Einzelbelegen. Die ohne Reasoning leeren Währungen, Mengen und Orte waren
+  gefüllt.
+- Der Preis ist die dreifache Zeit je Beleg (25,7 bis 87,4 Sekunden); Qwen4
+  ist dann langsamer als Qwen3.8 ohne Reasoning. Die Wartezeit der App von 240
+  Sekunden reicht.
+- Zehn der 23 Belege brauchten mehr als 4.000 Ausgabe-Tokens (Höchstwert
+  9.300). Mit der heutigen Obergrenze der App bräche die Antwort dort ab; der
+  Testlauf verwendete die vierfache Grenze. Die Rechnungen blieben mit rund
+  2.200 und 2.600 Tokens weit unter ihrer Grenze.
+- Je Variante ein Lauf. Ohne Reasoning schwankte Qwen4 zwischen zwei
+  Ladevorgängen leicht (alle Felder richtig bei 16 und bei 17 von 23 Belegen).
+  Qwen3.8 mit Reasoning wurde nicht gemessen.
+
+Für den Einsatz in der App wären ein Schalter für das Reasoning des lokalen
+Anbieters und eine höhere Tokengrenze für Belege nötig. Beides ist nicht
+umgesetzt.
+
 ## Emulator-Durchstich vom 29.08.2026
 
 Die Debug-App wurde ausschließlich auf `emulator-5554` aktualisiert; ein
