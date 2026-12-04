@@ -52,54 +52,98 @@ Gesamtsumme.
 Dateinamen und extrahierte Inhalte bleiben ausschließlich im privaten
 Testdaten-Repository.
 
-## Privater Bildtest vom 04.12.2026: Qwen4 35B A3B
+## Privater Bildtest vom 04.12.2026: Qwen3.8 gegen Qwen4 35B A3B
 
-Dieselben 25 privaten Bilder wurden ausschließlich über `127.0.0.1` gegen das
-neu installierte Qwen4 35B A3B (Q4_K_M, LM-Studio-Kennung `qwen4-35b-a3b`)
-ausgewertet. Lauf A wiederholt Prompt und einfaches Schema vom 29.08.2026 und
-ist direkt mit den damaligen Qwen3.8-Werten vergleichbar. Lauf B bildet die
-Anfrage der App v0.5.0 nach: Prompt aus `GeminiPromptFactory`, striktes Schema
-mit Kandidaten und Fundstellen aus `LocalAiExtractionProvider`. Sollwerte sind
-die am 29.08.2026 am Original geprüften Ergebnisse; Beträge und Checknummern
-wurden wie im Adapter normalisiert.
+Dieselben 25 privaten Bilder wurden ausschließlich über `127.0.0.1` gegen
+Qwen3.8 27B Q8 und das neu installierte Qwen4 35B A3B (Q4_K_M,
+LM-Studio-Kennung `qwen4-35b-a3b`) ausgewertet. Die Anfrage bildet App v0.5.0
+nach: Prompt aus `GeminiPromptFactory`, striktes Schema mit Kandidaten und
+Fundstellen aus `LocalAiExtractionProvider`, Temperatur null, Bilddaten
+unverändert. Die Sollwerte wurden für alle Felder Bild für Bild am Original
+abgelesen. Die Auswertung normalisiert wie der Adapter und bildet den
+`StatementExtractionValidator` sowie die Zuordnungsregeln des
+`ReconciliationMatcher` nach; eine abgelehnte Rechnung liefert dem Abgleich
+keine Zeilen. Gemini wurde nicht gemessen.
 
-| Kennzahl | Qwen3.8 27B Q8, Format 29.08. | Qwen4, Format 29.08. | Qwen4, App-Format |
-| --- | ---: | ---: | ---: |
-| Formal gültige Ergebnisse | 25/25 | 25/25 | 25/25 |
-| Median Einzelbeleg | 10,2 s | 3,5 s | 10,3 s |
-| Zwischen- / Endrechnung | 33,5 / 27,2 s | 16,5 / 14,0 s | 16,5 / 12,8 s |
-| Rechnungszeilen, Rechnungssummen | 26/26, 2/2 | 26/26, 2/2 | 26/26, 2/2 |
-| Belege: Checknummer | 23/23 | 16/23 | 23/23 |
-| Belege: Gesamtbetrag | 23/23 | 11/23 | 23/23 |
-| Belege: Datum | 23/23 | 21/23 | 22/23 |
-| Belege: Ort | 21/23 | 15/23 | 14/23 |
-| Belege: Währung | 23/23 | 23/23 | 5/23 |
+### Bildausrichtung
 
-- Qwen4 ist mit dem Adapter technisch verträglich: Alle Antworten im App-Format
-  waren gültig und vollständig, jeder Kandidat hatte eine Fundstelle. In der
-  App genügt der Modellname `qwen4-35b-a3b`.
-- Das einfache Schema vom August überfordert Qwen4 bei Einzelbelegen (leere
-  Beträge und Checknummern, Präfixe, einmal Schemareste im Betrag). Mit Prompt
-  und belegstellengebundenen Kandidaten des App-Formats traten diese Fehler
-  nicht auf.
-- Das App-Format erzeugt je Beleg im Median 864 statt rund 100 Ausgabe-Tokens.
-  Der Geschwindigkeitsvorteil des Modells wird dadurch aufgezehrt.
-- Qwen4 gab zwei Rechnungsbeträge mit Tausendertrennzeichen zurück
-  (Muster `1,234.56`). `CurrencyAmount.parseMajorToMinor` lehnt zwei
-  Trennzeichen bewusst ab, und der `StatementExtractionValidator` verwirft
-  daraufhin die gesamte Rechnung. Bei Temperatur null ist das reproduzierbar;
-  die betroffene Endrechnung ließe sich mit Qwen4 derzeit nicht übernehmen.
-- Im App-Format blieb die Währung bei 18 von 23 Belegen leer, obwohl das
-  gedruckte Kürzel `LE` sichtbar ist, und der Ort bei neun Belegen mit lesbarem
-  Kopf. Falsche Orte oder Hotelnamen kamen im App-Format nicht mehr vor. Ein
-  Datum der Schreibweise `TTMMM'JJ` wurde mit vertauschtem Tag und Jahr gelesen.
-- Offen: Qwen3.8 wurde mit dem heutigen App-Format nicht erneut gemessen. Der
-  Prompt vom August nannte die erwartete Währung noch ohne die spätere Regel,
-  sie ohne sichtbaren Beleg leer zu lassen; damit lieferte auch Qwen4 23/23.
-  Ob die leeren Währungen und Orte am Modell oder am Prompt liegen, zeigt erst
-  der direkte Vergleich. Bis dahin bleibt Qwen3.8 die geprüfte Wahl.
+19 der 25 Bilder sind quer gespeichert und tragen die Hochkant-Drehung nur als
+EXIF-Orientierung, wie es Handykameras üblicherweise tun. Die App reicht
+Bilddateien bis 18 MB unverändert an den Anbieter durch, und LM Studio wertet
+die EXIF-Orientierung nicht aus: Das Modell sieht diese Bilder um 90° gedreht.
+Eine direkte Frage nach der Schriftrichtung bestätigte das. Jeder Lauf wurde
+deshalb mit Kopien wiederholt, in denen die Drehung in die Bildpunkte
+eingerechnet ist („aufrecht“, volle Auflösung, JPEG-Qualität 94).
 
-Rohdaten, Bericht und die wiederholbaren Skripte liegen im privaten
+| Kennzahl | Qwen3.8, wie gesendet | Qwen4, wie gesendet | Qwen3.8, aufrecht | Qwen4, aufrecht |
+| --- | ---: | ---: | ---: | ---: |
+| Formal gültige Ergebnisse | 25/25 | 25/25 | 25/25 | 25/25 |
+| Belege: Checknummer, Betrag, Währung und Datum richtig | 22/23 | 6/23 | 23/23 | 20/23 |
+| Belege: alle Felder richtig | 18/23 | 5/23 | 20/23 | 16/23 |
+| Belege: Währung | 22/23 | 6/23 | 23/23 | 20/23 |
+| Belege: Postenmengen | 23/23 | 7/23 | 23/23 | 20/23 |
+| Belege: Ort | 18/23 | 14/23 | 20/23 | 22/23 |
+| Rechnungen von der App angenommen | 2/2 | 1/2 | 2/2 | 2/2 |
+| Rechnungszeilen vollständig richtig | 15/26 | 24/26 | 26/26 | 26/26 |
+| Belege automatisch zugeordnet (Abgleich nachgebildet) | 14/22 | 13/22 | 22/22 | 22/22 |
+| Median Einzelbeleg | 22,7 s | 10,3 s | 22,3 s | 12,5 s |
+| Zwischen- / Endrechnung | 28,1 / 22,4 s | 16,5 / 12,8 s | 28,1 / 21,9 s | 17,7 / 14,0 s |
+
+Checknummer, Gesamtbetrag, Uhrzeit, Postenbeträge und Postennamen waren in
+allen vier Läufen bei 23 von 23 Belegen richtig.
+
+### Befunde
+
+- Die Bildausrichtung wirkt stärker als die Modellwahl. Gedreht gesendet
+  ordnet der Abgleich bei beiden Modellen nur 13 bis 14 von 22 Belegen
+  automatisch zu, aufrecht bei beiden 22 von 22.
+- Qwen3.8 liest gedrehte Einzelbelege fast vollständig. Bei einer gedreht
+  gesendeten Rechnung standen aber alle Checknummern in der Beschreibung
+  statt im Feld; die zugehörigen Belege findet der Abgleich dann nicht von
+  selbst.
+- Qwen4 lässt bei gedrehten Belegen Felder leer: die Währung bei allen 17 quer
+  gespeicherten Belegen und bei keinem aufrecht gespeicherten, die Mengen bei
+  16 von 17. Zwei Rechnungsbeträge kamen mit Tausendertrennzeichen (Muster
+  `1,234.56`); `CurrencyAmount.parseMajorToMinor` lehnt zwei Trennzeichen
+  bewusst ab, und der `StatementExtractionValidator` verwirft daraufhin die
+  gesamte Rechnung.
+- Aufrecht liegt Qwen4 knapp hinter Qwen3.8 und ist fast doppelt so schnell.
+  Beide lesen alle Rechnungszeilen richtig, Tausendertrennzeichen traten nicht
+  mehr auf. Bei den Einzelbelegen blieben mit Qwen4 je dreimal Währung und
+  Menge und einmal der Ort leer; ein falscher Wert kam nicht vor. Qwen3.8
+  lieferte einen falschen und zwei leere Orte.
+- Wiederholbarkeit: Qwen3.8 lieferte für bytegleiche Bilder exakt dasselbe
+  Ergebnis. Eine Wiederholung von Qwen4 nach dem Neuladen ergab dasselbe
+  Gesamtbild; bei den gedreht gesendeten Bildern schwankten einzelne Felder
+  (zwei Orte, ein Datum, die Mengen eines Belegs), bei den aufrecht
+  gespeicherten nur die Rechtecke der Fundstellen.
+- Qwen4 ist mit dem Adapter technisch verträglich: Alle Antworten waren gültig
+  und vollständig, jeder Kandidat hatte eine Fundstelle. In der App genügt der
+  Modellname `qwen4-35b-a3b`.
+- Das App-Format erzeugt je Beleg rund 900 bis 1.100 Ausgabe-Tokens. Im
+  einfachen Format vom 29.08.2026 (rund 100 Tokens) war Qwen4 mit einem Median
+  von 3,5 Sekunden dreimal so schnell wie Qwen3.8, las Einzelbelege aber
+  deutlich schlechter (Checknummer 16/23, Gesamtbetrag 11/23). Auch dieser Lauf
+  verwendete die quer gespeicherten Dateien.
+
+### Offene Folgerungen
+
+Noch nicht umgesetzt:
+
+- Die EXIF-Drehung vor dem Senden in die Bildpunkte einrechnen. Betroffen ist
+  die Bildvorbereitung in `LocalAiExtractionProvider` und
+  `GeminiAiExtractionProvider`. Ob Gemini die EXIF-Orientierung selbst
+  auswertet, ist ungeprüft. Zu klären ist dabei, auf welches Bild sich die
+  Rechtecke der Fundstellen in der Anzeige beziehen.
+- Bis dahin bleibt Qwen3.8 die geprüfte Wahl. Mit aufrechten Bildern ist Qwen4
+  eine deutlich schnellere Alternative mit etwas mehr leeren Feldern, die in
+  der App als prüfbedürftig erscheinen.
+- Unabhängig vom Modell: eindeutige Tausendertrennzeichen tolerieren, damit
+  eine einzelne so formatierte Zeile nicht die ganze Rechnung verwirft, und
+  eine in der Beschreibung stehende Checknummer übernehmen, wenn das Feld leer
+  ist.
+
+Rohdaten, Bericht, Sollwerte und die wiederholbaren Skripte liegen im privaten
 Testdaten-Repository.
 
 ## Emulator-Durchstich vom 29.08.2026
