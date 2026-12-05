@@ -153,12 +153,13 @@ Offen:
 Rohdaten, Bericht, Sollwerte und die wiederholbaren Skripte liegen im privaten
 Testdaten-Repository.
 
-## Reasoning bei Qwen4 (05.12.2026)
+## Reasoning bei Qwen4 und Qwen3.8 (05.12.2026)
 
 Bis v0.5.0 sendet die App an den lokalen Endpunkt immer
 `reasoning_effort: none`. Geprüft wurde, was Qwen4 mit Reasoning leistet – am
 selben Tag zweimal, weil sich dazwischen die Einbindung des Modells in LM
-Studio geändert hat. Maßgeblich ist der zweite Stand.
+Studio geändert hat. Maßgeblich ist der zweite Stand. Am Abend kam Qwen3.8
+mit seinem Modellprofil dazu.
 
 ### Erster Stand, ohne Modellprofil: nur aus und an
 
@@ -207,9 +208,9 @@ offiziellen Modellprofil eingebunden und weiter unter der Kennung
 
 - LM Studios eigene Modellliste `GET /api/v1/models` meldet für Qwen4
   `capabilities.reasoning.allowed_options` = `off`, `low`, `high`, `xhigh`,
-  `on` und `default` = `high`, für Qwen3.8 ohne Profil `off`, `on` und
-  `default` = `on`. Die OpenAI-kompatible Liste `/v1/models` enthält diese
-  Angaben nicht.
+  `on` und `default` = `high`, für Qwen3.8 zu diesem Zeitpunkt noch ohne
+  Profil `off`, `on` und `default` = `on`. Die OpenAI-kompatible Liste
+  `/v1/models` enthält diese Angaben nicht.
 - `/v1/chat/completions` nimmt als `reasoning_effort` weiterhin `none`,
   `minimal`, `low`, `medium`, `high` und `xhigh` an und weist `off` und `on`
   mit HTTP 400 ab. Die Stufen wirken jetzt unterschiedlich: Eine Rechenfrage
@@ -222,7 +223,7 @@ die Reasoning-Stufen mit 16.000 Ausgabe-Tokens je Beleg:
 | Kennzahl | Qwen3.8, ohne | Qwen4 `none` | Qwen4 `low` | Qwen4 `high` | Qwen4 `xhigh` |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Belege: Checknummer, Betrag, Währung und Datum richtig | 23/23 | 23/23 | 23/23 | 23/23 | 22/23 |
-| Belege: alle Felder richtig | 20/23 | 22/23 | 22/23 | 22/23 | 22/23 |
+| Belege: alle Felder richtig | 20/23 | 22/23 | 22/23 | 23/23 | 22/23 |
 | Rechnungszeilen vollständig richtig | 26/26 | 26/26 | 26/26 | 26/26 | 26/26 |
 | Belege automatisch zugeordnet (Abgleich nachgebildet) | 22/22 | 22/22 | 22/22 | 22/22 | 21/22 |
 | Median Einzelbeleg | 22,3 s | 11,6 s | 47,9 s | 31,9 s | 70,8 s |
@@ -233,10 +234,15 @@ die Reasoning-Stufen mit 16.000 Ausgabe-Tokens je Beleg:
 - Das Modellprofil hat mehr gebracht als das Reasoning: Ohne Reasoning liest
   Qwen4 jetzt 22 von 23 Belegen vollständig richtig statt 16 bis 17 und ist
   damit genauer als Qwen3.8 und doppelt so schnell.
-- Keine Reasoning-Stufe hat die Trefferquote verbessert. Jeder Lauf hat genau
-  eine Abweichung, jedes Mal eine andere (`none` ein falscher Ort, `low` eine
-  leere Menge, `high` ein falscher Postenbetrag, `xhigh` ein abgeschnittener
-  Beleg). Bei einem Lauf je Stufe liegt ein Beleg Unterschied im Zufall.
+- Die Stufen unterscheiden sich in der Trefferquote um höchstens einen Beleg,
+  und das liegt innerhalb der Schwankung zwischen gleichen Läufen (nächster
+  Abschnitt). `none` hatte einen falschen Ort, `low` ließ auf einem
+  handgeschriebenen Beleg die Menge als mehrdeutig offen, `high` hatte keine
+  Abweichung, `xhigh` einen abgeschnittenen Beleg.
+- Berichtigt: Zunächst war auch `high` mit einer Abweichung gezählt. Das
+  Modell hatte den handgeschriebenen Betrag buchstabengetreu als „20,-“
+  geliefert, die Sollwerte ließen nur „20“ und „20.-“ gelten. Das war ein
+  Fehler der Auswertung, kein Lesefehler.
 - `low` war bei den Belegen langsamer als `high`, weil es mehr
   Reasoning-Tokens erzeugte; bei der Rechenfrage war es umgekehrt. Ob das
   stabil ist, zeigt ein einzelner Lauf nicht.
@@ -253,6 +259,86 @@ die Reasoning-Stufen mit 16.000 Ausgabe-Tokens je Beleg:
   höchstens 4.654 Ausgabe-Tokens, weit unter den 12.000 der App. Einen Gewinn
   bringt Reasoning dort nicht, weil die Rechnungen schon ohne stimmen.
 
+### Wie belastbar ein einzelner Lauf ist
+
+Dass jeder der vier Läufe genau eine Abweichung zeigte, war Anlass für eine
+Nachprüfung am selben Abend mit derselben geladenen Modellinstanz:
+
+- Temperatur null wirkt: Dieselbe Textanfrage lieferte achtmal dieselbe
+  Antwort, bei Temperatur eins sieben verschiedene.
+- Dieselben zwei Belege unmittelbar nacheinander wiederholt (fünfmal `none`,
+  je dreimal `low` und `high`): jedes Mal zeichengleiche Antworten, bei `low`
+  und `high` auch zeichengleich mit dem Lauf vom Nachmittag.
+- Alle 25 Bilder ohne Reasoning noch zweimal: 22, 21 und 22 von 23 Belegen
+  vollständig richtig. Zeichengleich waren zwischen je zwei der drei Läufe
+  nur 7, 13 und 19 der 25 Antworten. Meist weichen nur Fundstellen-Rechtecke
+  und Kandidatenlisten ab; die bevorzugten Werte stimmten bei 23 bis 25 der 25
+  Bilder überein.
+- Die Antwort hängt also nicht von einer Zufallsauswahl ab, sondern davon,
+  was der Server vorher verarbeitet hat. Die Ursache ist nicht geklärt;
+  naheliegend ist sein Zwischenspeicher für bereits verarbeitete Eingaben, der
+  die Berechnung in andere Teilschritte zerlegt. Kleine Rundungsunterschiede
+  kippen die Antwort dort, wo das Modell unentschieden ist.
+- Folge für die Messung: Ein Unterschied von einem Beleg zwischen zwei Läufen
+  sagt nichts. Belastbar ist nur, was sich wiederholt.
+- Wiederholt hat sich: Auf einem Beleg nennt Qwen4 ohne Reasoning in allen
+  acht Antworten den Hotelnamen statt des Bewirtungsorts, mit Reasoning in
+  allen zehn den richtigen Ort. Auch der bei `xhigh` abgeschnittene Beleg
+  wiederholte sich im Nachtest.
+- Der handgeschriebene Beleg (Menge als Wort und als Zahl, Betrag als „20,-“)
+  ist der einzige, dessen Schreibweise je nach Stufe wechselt.
+
+### Qwen3.8 mit seinem Modellprofil: drei Stufen
+
+Seit dem Abend ist auch Qwen3.8 (dieselbe Q8-Datei) mit dem offiziellen
+Modellprofil eingebunden, als `qwen/qwen3.8-27b`.
+
+- `GET /api/v1/models` meldet `off`, `low`, `medium`, `xhigh`, `on` und
+  `default` = `xhigh`. Die App zeigt daraus `off`, `low`, `medium`, `xhigh`.
+- `/v1/chat/completions` weist `off` und `on` auch für dieses Modell ab;
+  `none` schaltet das Reasoning aus. `minimal` verhält sich wie `low`, `high`
+  wie `xhigh`. Die Rechenfrage brauchte 0, 484, 399 und 632 Reasoning-Tokens
+  bei `none`, `low`, `medium` und `xhigh`.
+- Der Test `LocalAiReasoningIntegrationTest` hat den gezeichneten Beleg mit
+  allen vier angezeigten Einstellungen richtig gelesen.
+
+Messung wie bei Qwen4 (aufrechte Bilder, je Stufe ein Lauf, 16.000
+Ausgabe-Tokens für die Reasoning-Stufen); Qwen4 war währenddessen entladen:
+
+| Kennzahl | Qwen3.8 `none` | Qwen3.8 `low` | Qwen3.8 `medium` | Qwen3.8 `xhigh` |
+| --- | ---: | ---: | ---: | ---: |
+| Belege: Checknummer, Betrag, Währung und Datum richtig | 23/23 | 23/23 | 23/23 | 23/23 |
+| Belege: alle Felder richtig | 20/23 | 21/23 | 20/23 | 21/23 |
+| Rechnungszeilen vollständig richtig | 26/26 | 26/26 | 26/26 | 26/26 |
+| Belege automatisch zugeordnet (Abgleich nachgebildet) | 22/22 | 22/22 | 22/22 | 22/22 |
+| Median Einzelbeleg | 21,4 s | 46,4 s | 42,9 s | 72,7 s |
+| Alle 25 Bilder | 9,2 min | 19,9 min | 18,2 min | 34,3 min |
+| Ausgabe-Tokens je Beleg (Median), davon Reasoning | 1.055, 0 | 2.444, 1.287 | 2.176, 1.139 | 3.533, 2.512 |
+| Ausgabe-Tokens je Beleg (Höchstwert) | 1.463 | 3.459 | 2.853 | 10.988 |
+
+- Qwen3.8 bleibt bei jeder Stufe hinter Qwen4 (20 bis 21 gegen 22 bis 23 von
+  23 Belegen). Der Abstand ist größer als die Schwankung zwischen gleichen
+  Läufen und hat eine wiederkehrende Ursache.
+- Alle Abweichungen betreffen den Ort, fast alle dieselben drei Belege, auf
+  denen der Hotelname auffälliger gedruckt ist als der Bewirtungsort. Qwen3.8
+  nennt dort auf einem Beleg bei jeder Stufe den Hotelnamen, auf einem den
+  Hotelnamen oder nichts und auf einem nur ohne Reasoning. Qwen4 liest zwei
+  der drei bei jeder Stufe richtig und den dritten mit Reasoning.
+- Reasoning hilft Qwen3.8 damit bei genau einem Beleg. Bei `medium` kam ein
+  verstümmelter Ort auf einem Beleg mit verdecktem Anfang dazu.
+- Das Modellprofil hat bei Qwen3.8 ohne Reasoning nichts verändert (20 von 23
+  wie am 04.12.2026); bei Qwen4 hatte es die Trefferquote deutlich gehoben.
+- Qwen3.8 denkt kürzer nach als Qwen4 (ein Drittel bis halb so viele
+  Reasoning-Tokens), erzeugt aber nur rund 51 statt 110 Tokens je Sekunde.
+  Mit Reasoning sind beide deshalb etwa gleich schnell, ohne ist Qwen4 doppelt
+  so schnell.
+- `low` und `medium` unterscheiden sich kaum. `xhigh` wurde nie abgeschnitten,
+  brauchte für einen Beleg aber 233 Sekunden und lag damit knapp unter den 240
+  Sekunden, die die App wartet.
+- Rechnungen: alle 26 Zeilen bei jeder Stufe richtig, höchstens 2.732
+  Ausgabe-Tokens (das Messwerkzeug schickt die Stufe mit, die App nicht).
+- Je Stufe ein Lauf, ohne Wiederholung.
+
 ### Umsetzung in der App
 
 In den Einstellungen des eigenen KI-Servers steht „Reasoning bei
@@ -266,7 +352,7 @@ Nicht geprüft:
 - die Abfrage aus der App über den öffentlichen HTTPS-Zugang mit Anmeldung
   (ohne Anmeldung antwortet der Zugang für `/api/v1/models` wie für
   `/v1/models` mit HTTP 401),
-- Qwen3.8 mit Reasoning und ein Modell, das Stufen ohne `off` meldet,
+- ein Modell, das Stufen ohne `off` meldet,
 - Reasoning bei Rechnungen in der App, bei reiner Texterkennung und bei
   Abgleichszusammenfassungen; alle drei senden weiter `none`.
 

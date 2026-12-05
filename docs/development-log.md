@@ -27,10 +27,19 @@
   Stufe und den alten Schalter; dazu ein nur auf Wunsch laufender Test
   (`BILLCHECK_TEST_LM_STUDIO=1`), der einen gezeichneten Beleg mit jeder vom
   lokalen Server gemeldeten Stufe auswerten lässt.
+- Nachtrag vom Abend: Qwen3.8 hat jetzt ebenfalls sein Modellprofil und meldet
+  `off`, `low`, `medium`, `xhigh`, `on`. Die simulierte Serverantwort im Test
+  entspricht dieser echten Antwort; der Test am lokalen Server lief auch mit
+  Qwen3.8 durch. Gemessen wurden alle Stufen beider Modelle. Ergebnis: Qwen4
+  ohne Reasoning ist am schnellsten und genauer als Qwen3.8 mit jeder Stufe.
+- Nachtrag zur Auswertung: Dass jeder Qwen4-Lauf genau eine Abweichung zeigte,
+  lag zum Teil an einem zu engen Sollwert (handgeschriebenes „20,-“) und daran,
+  dass gleiche Läufe um etwa einen Beleg schwanken. Belastbar ist nur, was sich
+  wiederholt.
 - Nicht geprüft: die Abfrage über den HTTPS-Zugang mit Anmeldung, die Auswahl
-  in der laufenden App auf einem Gerät, Reasoning bei Rechnungen, reiner
-  Texterkennung und Abgleichszusammenfassungen in der App sowie Qwen3.8 mit
-  Reasoning. Messwerte und Einzelheiten:
+  in der laufenden App auf einem Gerät sowie Reasoning bei Rechnungen, reiner
+  Texterkennung und Abgleichszusammenfassungen in der App. Messwerte und
+  Einzelheiten:
   [Lokale KI mit LM Studio](technical-notes/local-ai-lm-studio.md).
 
 ## 31.08.2026 – Stabile Metadaten der Rechnungsposten

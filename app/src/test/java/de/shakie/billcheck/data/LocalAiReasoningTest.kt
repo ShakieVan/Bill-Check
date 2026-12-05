@@ -30,11 +30,14 @@ class LocalAiReasoningTest {
     }
 
     @Test
-    fun `qwen 3_8 with its model profile offers levels but no off`() {
+    fun `qwen 3_8 with its model profile offers off and its three levels`() {
         val options = parseLocalAiReasoningOptions(MODELS, "qwen/qwen3.8-27b")
 
-        assertEquals(listOf("low", "medium", "xhigh"), options?.options)
-        assertEquals("low", options?.lowest)
+        assertEquals(listOf("off", "low", "medium", "xhigh"), options?.options)
+        assertEquals("off", options?.lowest)
+        assertEquals("xhigh", options?.serverDefault)
+        // A variant name finds the same entry.
+        assertEquals(options, parseLocalAiReasoningOptions(MODELS, "qwen/qwen3.8-27b@q8_0"))
     }
 
     @Test
@@ -133,6 +136,10 @@ class LocalAiReasoningTest {
         )
         // ... and so does a model whose profile no longer offers what was saved for it.
         assertEquals("off", resolveLocalAiReasoningChoice(qwen38, saved = "xhigh", legacyReasoningOn = false))
+        // Qwen 3.8 with its profile knows "xhigh" but not the "high" of Qwen 4.
+        val qwen38Profile = parseLocalAiReasoningOptions(MODELS, "qwen/qwen3.8-27b")!!
+        assertEquals("off", resolveLocalAiReasoningChoice(qwen38Profile, saved = "high", legacyReasoningOn = false))
+        assertEquals("xhigh", resolveLocalAiReasoningChoice(qwen38Profile, saved = "xhigh", legacyReasoningOn = false))
         // The first model keeps its own choice for when it is selected again.
         assertEquals("xhigh", memory.entry(SERVER, "qwen4-35b-a3b")?.selected)
     }
@@ -269,8 +276,9 @@ class LocalAiReasoningTest {
 
         /**
          * Shaped like the answer of LM Studio's GET /api/v1/models. "qwen/qwen4-35b-a3b" and
-         * "qwen3.8-27b" carry the reasoning settings a server reported on 05.12.2026;
-         * "qwen/qwen3.8-27b" stands for Qwen 3.8 with its official model profile.
+         * "qwen/qwen3.8-27b" carry the reasoning settings a server reported on 05.12.2026 with
+         * the official model profiles; "qwen3.8-27b" is what the same server reported for Qwen 3.8
+         * before its profile was installed.
          */
         val MODELS = """
             {
@@ -309,8 +317,9 @@ class LocalAiReasoningTest {
                   "capabilities": {
                     "vision": true,
                     "trained_for_tool_use": true,
-                    "reasoning": {"allowed_options": ["low", "medium", "xhigh"], "default": "medium"}
-                  }
+                    "reasoning": {"allowed_options": ["off", "low", "medium", "xhigh", "on"], "default": "xhigh"}
+                  },
+                  "variants": ["qwen/qwen3.8-27b@q8_0"]
                 },
                 {
                   "type": "llm",
