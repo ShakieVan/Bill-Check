@@ -1,5 +1,38 @@
 # Entwicklungsprotokoll
 
+## 05.12.2026 – Reasoning-Stufe für Einzelbelege vom Server erfragt
+
+- Anlass: Qwen4 ist auf dem eigenen LM-Studio-Server seit dem 05.12.2026 mit
+  dem offiziellen Modellprofil eingebunden und kennt seitdem mehrere
+  Reasoning-Stufen statt nur aus und an. Ein zwischenzeitlich angelegter,
+  nie veröffentlichter Ein/Aus-Schalter „Reasoning bei Einzelbelegen“ wurde
+  zur Auswahl der Stufe umgebaut.
+- Die Einstellungen des eigenen Servers fragen die Stufen über
+  `GET /api/v1/models` ab (`LocalAiReasoningCatalog`), mit derselben
+  Authentifizierung wie der Verbindungstest: beim Verbindungstest, nach einer
+  Änderung von Serveradresse oder Modell und beim Öffnen, solange zu dem Modell
+  nichts bekannt ist. Aus dem Modellnamen wird nichts abgeleitet.
+- Angezeigt werden die gemeldeten Werte unübersetzt. `off` geht als `none` an
+  `POST /v1/chat/completions`, weil der Endpunkt `off` und `on` mit HTTP 400
+  abweist; `on` erscheint nur bei Modellen ohne einzelne Stufen und geht als
+  `high` hinaus. Vorbelegt ist die niedrigste Stufe.
+- Die Auswahl liegt je Server und Modell in den privaten App-Einstellungen. Der
+  alte Wahrheitswert des Schalters wird weiter gelesen: aus bleibt aus, an wird
+  zu `high`, bis für das Modell eine Stufe gespeichert ist.
+- Ausgabegrenze für Einzelbelege: 4.000 Tokens ohne, 16.000 mit Reasoning. Eine
+  Verdopplung für `xhigh` wurde wieder zurückgenommen, weil der eine dort
+  abgeschnittene Beleg auch mit 32.000 Tokens nicht fertig wurde.
+- Tests: simulierte Serverantworten für Qwen4, Qwen3.8 mit und ohne Profil,
+  reines An/Aus, fehlende Angaben, Modellwechsel mit nicht mehr angebotener
+  Stufe und den alten Schalter; dazu ein nur auf Wunsch laufender Test
+  (`BILLCHECK_TEST_LM_STUDIO=1`), der einen gezeichneten Beleg mit jeder vom
+  lokalen Server gemeldeten Stufe auswerten lässt.
+- Nicht geprüft: die Abfrage über den HTTPS-Zugang mit Anmeldung, die Auswahl
+  in der laufenden App auf einem Gerät, Reasoning bei Rechnungen, reiner
+  Texterkennung und Abgleichszusammenfassungen in der App sowie Qwen3.8 mit
+  Reasoning. Messwerte und Einzelheiten:
+  [Lokale KI mit LM Studio](technical-notes/local-ai-lm-studio.md).
+
 ## 31.08.2026 – Stabile Metadaten der Rechnungsposten
 
 - Eine in der KI-Beschreibung wiederholte Rechnungsnummer wird nur für die

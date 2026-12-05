@@ -54,6 +54,31 @@ class LocalAiExtractionProviderTest {
     }
 
     @Test
+    fun `reasoning effort is sent for receipts and leaves statements unchanged`() {
+        val expectedReceiptBudgets = mapOf(
+            "none" to 4_000,
+            "low" to 16_000,
+            "medium" to 16_000,
+            "high" to 16_000,
+            "xhigh" to 16_000,
+        )
+
+        for ((effort, budget) in expectedReceiptBudgets) {
+            val receipt = buildLocalExtractionRequest(
+                AiDocumentType.RECEIPT, "EGP", "qwen4-35b-a3b", "image/png", byteArrayOf(1), effort,
+            )
+            assertEquals(effort, receipt.getString("reasoning_effort"))
+            assertEquals(budget, receipt.getInt("max_tokens"))
+
+            val statement = buildLocalExtractionRequest(
+                AiDocumentType.STATEMENT, "EGP", "qwen4-35b-a3b", "image/png", byteArrayOf(1), effort,
+            )
+            assertEquals("none", statement.getString("reasoning_effort"))
+            assertEquals(12_000, statement.getInt("max_tokens"))
+        }
+    }
+
+    @Test
     fun `transcript fallback request is OCR focused and strictly structured`() {
         val request = buildLocalTranscriptRequest(
             model = "qwen3.8-27b-q8",

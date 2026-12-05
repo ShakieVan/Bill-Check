@@ -186,6 +186,8 @@ import de.shakie.billcheck.ui.AiTranscriptState
 import de.shakie.billcheck.ui.LocalOcrState
 import de.shakie.billcheck.ui.GeminiModelsState
 import de.shakie.billcheck.ui.LocalAiConnectionState
+import de.shakie.billcheck.ui.LocalAiReasoningState
+import kotlinx.coroutines.delay
 import de.shakie.billcheck.data.LocalAiAuthType
 import de.shakie.billcheck.data.AI_PROVIDER_GEMINI
 import de.shakie.billcheck.data.AI_PROVIDER_LOCAL
@@ -282,6 +284,7 @@ private fun BillCheckApp(
     val geminiModels by viewModel.geminiModels.collectAsStateWithLifecycle()
     val localAiSettings by viewModel.localAiSettings.collectAsStateWithLifecycle()
     val localAiConnection by viewModel.localAiConnection.collectAsStateWithLifecycle()
+    val localAiReasoning by viewModel.localAiReasoning.collectAsStateWithLifecycle()
     val transferState by viewModel.transfer.collectAsStateWithLifecycle()
     val appUpdate by viewModel.appUpdate.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -1035,6 +1038,8 @@ private fun BillCheckApp(
             onClearAiApiKey = viewModel::clearAiApiKey,
             onTestLocalAi = viewModel::testLocalAiConnection,
             onSaveLocalAi = viewModel::saveLocalAiSettings,
+            localAiReasoning = localAiReasoning,
+            onResolveLocalAiReasoning = viewModel::resolveLocalAiReasoning,
             onClearLocalAiCredential = viewModel::clearLocalAiCredential,
             onClearLocalAiConnectionResult = viewModel::clearLocalAiConnectionResult,
             onDismiss = { showSettings = false },
@@ -1531,7 +1536,9 @@ private fun AppearanceSettingsDialog(
     onSaveAiSettings: (String, String?, String) -> Unit,
     onClearAiApiKey: () -> Unit,
     onTestLocalAi: (String, String, LocalAiAuthType, String, String?) -> Unit,
-    onSaveLocalAi: (String, String, LocalAiAuthType, String, String?) -> Unit,
+    onSaveLocalAi: (String, String, LocalAiAuthType, String, String?, String?) -> Unit,
+    localAiReasoning: LocalAiReasoningState,
+    onResolveLocalAiReasoning: (String, String, LocalAiAuthType, String, String?) -> Unit,
     onClearLocalAiCredential: () -> Unit,
     onClearLocalAiConnectionResult: () -> Unit,
     onDismiss: () -> Unit,
@@ -1548,6 +1555,27 @@ private fun AppearanceSettingsDialog(
         mutableStateOf(localAiSettings.username)
     }
     var localAiCredential by remember { mutableStateOf("") }
+    // The choices belong to one model on one server; other field contents have none yet.
+    val reasoningForFields = localAiReasoning.takeIf { it.matches(localAiBaseUrl, localAiModel) }
+    var localAiReasoningChoice by remember(
+        localAiReasoning.baseUrl,
+        localAiReasoning.model,
+        localAiReasoning.options,
+    ) {
+        mutableStateOf(localAiReasoning.selected)
+    }
+    LaunchedEffect(aiProvider, localAiBaseUrl.trim().trimEnd('/'), localAiModel.trim()) {
+        if (aiProvider != AI_PROVIDER_LOCAL) return@LaunchedEffect
+        // A changed address or model is looked up once typing has paused.
+        if (!localAiReasoning.matches(localAiBaseUrl, localAiModel)) delay(800)
+        onResolveLocalAiReasoning(
+            localAiBaseUrl,
+            localAiModel,
+            localAiAuthType,
+            localAiUsername,
+            localAiCredential.takeIf(String::isNotBlank),
+        )
+    }
     var selectedHomeCurrency by remember(homeCurrencyCode) { mutableStateOf(homeCurrencyCode) }
     var showHomeCurrencyPicker by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -1608,13 +1636,13 @@ private fun AppearanceSettingsDialog(
                     stringResource(R.string.ai_provider),
                     style = MaterialTheme.typography.labelLarge,
                 )
-                LocalAiAuthChoice(
+                LocalAiChoice(
                     label = stringResource(R.string.local_ai_provider),
                     selected = aiProvider == AI_PROVIDER_LOCAL,
                     onClick = { aiProvider = AI_PROVIDER_LOCAL },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                LocalAiAuthChoice(
+                LocalAiChoice(
                     label = stringResource(R.string.gemini),
                     selected = aiProvider == AI_PROVIDER_GEMINI,
                     onClick = { aiProvider = AI_PROVIDER_GEMINI },
@@ -1760,11 +1788,58 @@ private fun AppearanceSettingsDialog(
                         },
                     )
                     Text(
+                        stringResource(R.string.local_ai_receipt_reasoning),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    val reasoningOptions = reasoningForFields?.options
+                    when {
+                        reasoningForFields == null || reasoningForFields.loading -> Text(
+                            stringResource(R.string.local_ai_reasoning_loading),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        reasoningOptions == null -> {
+                            Text(
+                                stringResource(R.string.local_ai_reasoning_unavailable),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                            )
+                            Text(
+                                reasoningForFields.inEffect?.let {
+                                    stringResource(R.string.local_ai_reasoning_kept, it)
+                                } ?: stringResource(R.string.local_ai_reasoning_kept_off),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        else -> {
+                            // The server's own names, two per row so that they fit a narrow phone.
+                            reasoningOptions.chunked(2).forEach { row ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    row.forEach { option ->
+                                        LocalAiChoice(
+                                            label = option,
+                                            selected = localAiReasoningChoice == option,
+                                            onClick = { localAiReasoningChoice = option },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                            Text(
+                                stringResource(R.string.local_ai_receipt_reasoning_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Text(
                         stringResource(R.string.authentication),
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Row(Modifier.fillMaxWidth()) {
-                        LocalAiAuthChoice(
+                        LocalAiChoice(
                             label = stringResource(R.string.basic_authentication),
                             selected = localAiAuthType == LocalAiAuthType.BASIC,
                             onClick = {
@@ -1773,7 +1848,7 @@ private fun AppearanceSettingsDialog(
                             },
                             modifier = Modifier.weight(1f),
                         )
-                        LocalAiAuthChoice(
+                        LocalAiChoice(
                             label = stringResource(R.string.bearer_token),
                             selected = localAiAuthType == LocalAiAuthType.BEARER,
                             onClick = {
@@ -1911,6 +1986,10 @@ private fun AppearanceSettingsDialog(
                             localAiAuthType,
                             localAiUsername,
                             localAiCredential.takeIf(String::isNotBlank),
+                            // Saved only for a model whose options are known.
+                            localAiReasoningChoice.takeIf {
+                                reasoningForFields?.options?.contains(it) == true
+                            },
                         )
                         onHomeCurrencyChange(selectedHomeCurrency)
                         onDismiss()
@@ -1935,7 +2014,7 @@ private fun AppearanceSettingsDialog(
 }
 
 @Composable
-private fun LocalAiAuthChoice(
+private fun LocalAiChoice(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,

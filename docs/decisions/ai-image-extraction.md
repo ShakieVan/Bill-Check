@@ -18,6 +18,27 @@ mit dem Android Keystore verschlüsselt. Der Verbindungstest sendet keine
 Belegbilder. Der Nutzer wählt ausdrücklich zwischen dem privaten Server und
 Gemini; ein automatischer Cloud-Fallback findet nicht statt.
 
+Für Einzelbelege kann beim eigenen Server eine Reasoning-Stufe gewählt werden.
+Die App leitet die Stufen nie aus dem Modellnamen ab, sondern fragt sie bei LM
+Studio ab: `GET /api/v1/models` mit derselben Authentifizierung, beim
+Verbindungstest, nach einer Änderung von Modell oder Serveradresse und beim
+Öffnen der Einstellungen, solange zu dem Modell noch nichts bekannt ist. Das
+Modell wird über die Kennung einer geladenen Instanz, über `key` oder über
+einen Variantennamen gefunden. Angezeigt werden die gemeldeten
+`capabilities.reasoning.allowed_options` unübersetzt und von niedrig nach
+hoch, soweit `POST /v1/chat/completions` sie als `reasoning_effort` ausdrücken
+kann: `off` wird als `none` gesendet; `on` wird nur angeboten, wenn das Modell
+keine einzelnen Stufen meldet, und als `high` gesendet. Vorbelegt ist die
+niedrigste Stufe, nie der Modellstandard. Die Auswahl wird je Server und
+Modell gespeichert; solange für ein Modell nichts gespeichert ist, sendet die
+App wie zuvor `none`. Meldet der Server nichts oder ist er nicht erreichbar,
+zeigt die App „Reasoning-Stufen nicht ermittelbar“ und behält die gespeicherte
+Stufe bei. Reasoning-Tokens zählen zur Ausgabegrenze, deshalb gelten für
+Einzelbelege 4.000 Ausgabe-Tokens ohne und 16.000 mit Reasoning. Werden
+Antworten abgeschnitten, ist zuerst diese Ausgabegrenze zu prüfen, nicht das
+Kontextfenster des Servers. Rechnungen, reine Texterkennung und
+Abgleichszusammenfassungen senden weiterhin `none`.
+
 Der ausgewählte Anbieter erhält das Bild ausschließlich nach der ausdrücklichen
 Aktion „Bild auswerten“. In einem neuen, seit dem Öffnen unveränderten Beleg
 werden die besten Treffer direkt in den Editor übernommen. Bei bestehenden

@@ -47,6 +47,7 @@ class LocalAiExtractionProvider(
             model = model,
             mimeType = payload.mimeType,
             imageBytes = payload.bytes,
+            receiptReasoningEffort = settingsStore.receiptReasoningEffort(model),
         )
         normalizeLocalExtraction(
             parseLocalExtractionResponse(documentType, execute(request, apiKey)),
@@ -122,13 +123,31 @@ class LocalAiExtractionProvider(
     }.getOrDefault("Local AI HTTP $responseCode")
 }
 
+internal const val RECEIPT_REASONING_MAX_TOKENS = 16_000
+
+/**
+ * Output limit for one receipt. Reasoning tokens count against it: without reasoning a receipt
+ * needs about 1,000 tokens, with "low" or "high" up to 9,300 in the test. The one "xhigh" receipt
+ * that hit 16,000 was still reasoning at 32,000 as well, so a higher limit would only make that
+ * failure slower.
+ */
+internal fun localReceiptMaxTokens(reasoningEffort: String): Int =
+    if (reasoningEffort == LOCAL_AI_REASONING_OFF_EFFORT) 4_000 else RECEIPT_REASONING_MAX_TOKENS
+
 internal fun buildLocalExtractionRequest(
     documentType: AiDocumentType,
     expectedCurrencyCode: String,
     model: String,
     mimeType: String,
     imageBytes: ByteArray,
+    receiptReasoningEffort: String = LOCAL_AI_REASONING_OFF_EFFORT,
 ): JSONObject {
+    // Only single receipts use the setting; statements keep running without reasoning.
+    val reasoningEffort = if (documentType == AiDocumentType.RECEIPT) {
+        receiptReasoningEffort
+    } else {
+        LOCAL_AI_REASONING_OFF_EFFORT
+    }
     val safeModel = model.trim().takeIf { it.isNotEmpty() && it.length <= 200 }
         ?: error("Invalid local AI model name")
     val schema = if (documentType == AiDocumentType.RECEIPT) {
@@ -151,8 +170,15 @@ internal fun buildLocalExtractionRequest(
     return JSONObject().apply {
         put("model", safeModel)
         put("temperature", 0)
-        put("reasoning_effort", "none")
-        put("max_tokens", if (documentType == AiDocumentType.STATEMENT) 12_000 else 4_000)
+        put("reasoning_effort", reasoningEffort)
+        put(
+            "max_tokens",
+            if (documentType == AiDocumentType.STATEMENT) {
+                12_000
+            } else {
+                localReceiptMaxTokens(reasoningEffort)
+            },
+        )
         put(
             "messages",
             JSONArray()

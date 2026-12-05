@@ -48,12 +48,47 @@ class LocalAiSettingsStore(context: Context) {
 
     fun clearCredential() = credentialStore.clearLocalAiCredential()
 
+    /** What is remembered about reasoning for [model] on the server [baseUrl], if anything. */
+    fun reasoningEntry(baseUrl: String, model: String): LocalAiReasoningEntry? =
+        reasoningMemory().entry(baseUrl, model)
+
+    /** Stores what the server reported; null forgets the options but keeps the saved choice. */
+    fun rememberReasoningOptions(baseUrl: String, model: String, options: LocalAiReasoningOptions?) {
+        writeReasoningMemory { it.rememberOptions(baseUrl, model, options) }
+    }
+
+    fun saveReasoningChoice(baseUrl: String, model: String, selected: String) {
+        writeReasoningMemory { it.rememberSelection(baseUrl, model, selected) }
+    }
+
+    /**
+     * True when the on/off switch of an earlier development build was on. It only decides what
+     * applies to a model for which no choice has been saved yet.
+     */
+    fun legacyReasoningOn(): Boolean =
+        runCatching { preferences.getBoolean(LEGACY_RECEIPT_REASONING, false) }.getOrDefault(false)
+
+    /** The `reasoning_effort` sent with single receipts for [model] on the configured server. */
+    fun receiptReasoningEffort(model: String): String = localAiReceiptReasoningEffort(
+        saved = reasoningEntry(read().baseUrl, model)?.selected,
+        legacyReasoningOn = legacyReasoningOn(),
+    )
+
+    private fun reasoningMemory() = LocalAiReasoningMemory(preferences.getString(REASONING, null))
+
+    private fun writeReasoningMemory(change: (LocalAiReasoningMemory) -> Unit) {
+        val memory = reasoningMemory().also(change)
+        preferences.edit().putString(REASONING, memory.encode()).apply()
+    }
+
     private companion object {
         const val PREFERENCES = "local_ai_settings"
         const val BASE_URL = "base_url"
         const val MODEL = "model"
         const val AUTH_TYPE = "auth_type"
         const val USERNAME = "username"
+        const val REASONING = "reasoning_by_server_and_model"
+        const val LEGACY_RECEIPT_REASONING = "receipt_reasoning"
     }
 }
 

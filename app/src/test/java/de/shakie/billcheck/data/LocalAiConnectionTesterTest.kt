@@ -64,7 +64,7 @@ class LocalAiConnectionTesterTest {
     }
 }
 
-private class FakeHttpConnection(
+internal class FakeHttpConnection(
     url: URL,
     private val status: Int,
     private val responseBody: String,

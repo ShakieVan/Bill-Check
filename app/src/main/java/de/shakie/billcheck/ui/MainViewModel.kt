@@ -38,7 +38,11 @@ import de.shakie.billcheck.data.OcrPage
 import de.shakie.billcheck.data.GeminiModelInfo
 import de.shakie.billcheck.data.LocalAiAuthType
 import de.shakie.billcheck.data.LocalAiConnectionResult
+import de.shakie.billcheck.data.LocalAiReasoningOptions
 import de.shakie.billcheck.data.LocalAiSettings
+import de.shakie.billcheck.data.localAiReasoningInEffect
+import de.shakie.billcheck.data.localAiReasoningKey
+import de.shakie.billcheck.data.resolveLocalAiReasoningChoice
 import de.shakie.billcheck.data.AI_PROVIDER_GEMINI
 import de.shakie.billcheck.data.AI_PROVIDER_LOCAL
 import de.shakie.billcheck.data.ExportFormat
@@ -126,6 +130,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val geminiModelCatalog = billCheckApplication.geminiModelCatalog
     private val localAiSettingsStore = billCheckApplication.localAiSettingsStore
     private val localAiConnectionTester = billCheckApplication.localAiConnectionTester
+    private val localAiReasoningCatalog = billCheckApplication.localAiReasoningCatalog
     private val dataTransferManager = billCheckApplication.dataTransferManager
     private val appUpdateManager = billCheckApplication.appUpdateManager
     private val homeCurrencySettingsStore = billCheckApplication.homeCurrencySettingsStore
@@ -160,6 +165,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val localAiSettings = _localAiSettings.asStateFlow()
     private val _localAiConnection = MutableStateFlow<LocalAiConnectionState>(LocalAiConnectionState.Idle)
     val localAiConnection = _localAiConnection.asStateFlow()
+    private val _localAiReasoning = MutableStateFlow(
+        rememberedLocalAiReasoning(_localAiSettings.value.baseUrl, _localAiSettings.value.model),
+    )
+    val localAiReasoning = _localAiReasoning.asStateFlow()
+    private var localAiReasoningJob: Job? = null
     private val _transfer = MutableStateFlow<TransferState>(TransferState.Idle)
     val transfer = _transfer.asStateFlow()
     private val _appUpdate = MutableStateFlow(AppUpdateState())
@@ -673,6 +683,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         authType: LocalAiAuthType,
         username: String,
         credential: String?,
+        reasoningChoice: String?,
     ) {
         localAiSettingsStore.save(
             LocalAiSettings(
@@ -683,8 +694,87 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ),
             credential,
         )
+        // Null means the options of this model are unknown; what was saved before stays in effect.
+        reasoningChoice?.let { localAiSettingsStore.saveReasoningChoice(baseUrl, model, it) }
         _localAiSettings.value = localAiSettingsStore.read()
         _localAiConnection.value = LocalAiConnectionState.Idle
+        if (localAiReasoningJob?.isActive != true) {
+            _localAiReasoning.value = rememberedLocalAiReasoning(baseUrl, model)
+        }
+    }
+
+    /**
+     * Shows the reasoning choices for the server and model entered in the settings. The server is
+     * asked when nothing is known about the model yet or when it is not the saved one.
+     */
+    fun resolveLocalAiReasoning(
+        baseUrl: String,
+        model: String,
+        authType: LocalAiAuthType,
+        username: String,
+        credential: String?,
+    ) {
+        val remembered = rememberedLocalAiReasoning(baseUrl, model)
+        val saved = _localAiSettings.value
+        if (remembered.options != null && remembered.matches(saved.baseUrl, saved.model)) {
+            localAiReasoningJob?.cancel()
+            _localAiReasoning.value = remembered
+            return
+        }
+        queryLocalAiReasoning(
+            LocalAiSettings(baseUrl = baseUrl, model = model, authType = authType, username = username),
+            credential,
+        )
+    }
+
+    private fun queryLocalAiReasoning(settings: LocalAiSettings, credential: String?) {
+        localAiReasoningJob?.cancel()
+        val unknown = rememberedLocalAiReasoning(settings.baseUrl, settings.model)
+            .copy(options = null, selected = null)
+        val accessCredential = credential?.takeIf(String::isNotBlank)
+            ?: localAiSettingsStore.credential()
+        if (settings.baseUrl.isBlank() || settings.model.isBlank() || accessCredential.isNullOrBlank()) {
+            _localAiReasoning.value = unknown
+            return
+        }
+        _localAiReasoning.value = unknown.copy(loading = true)
+        localAiReasoningJob = viewModelScope.launch {
+            val reported = try {
+                Result.success(localAiReasoningCatalog.query(settings, accessCredential))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+            // An answer replaces what was remembered; an unreachable server leaves it untouched.
+            reported.onSuccess {
+                localAiSettingsStore.rememberReasoningOptions(settings.baseUrl, settings.model, it)
+            }
+            _localAiReasoning.value = if (reported.getOrNull() != null) {
+                rememberedLocalAiReasoning(settings.baseUrl, settings.model)
+            } else {
+                unknown
+            }
+        }
+    }
+
+    private fun rememberedLocalAiReasoning(baseUrl: String, model: String): LocalAiReasoningState {
+        val entry = localAiSettingsStore.reasoningEntry(baseUrl, model)
+        val legacyReasoningOn = localAiSettingsStore.legacyReasoningOn()
+        val options = entry?.options?.takeIf { it.isNotEmpty() }
+        return LocalAiReasoningState(
+            baseUrl = baseUrl,
+            model = model,
+            options = options,
+            selected = options?.let {
+                resolveLocalAiReasoningChoice(
+                    LocalAiReasoningOptions(it, entry.serverDefault),
+                    entry.selected,
+                    legacyReasoningOn,
+                )
+            },
+            inEffect = localAiReasoningInEffect(entry?.selected, legacyReasoningOn),
+        )
     }
 
     fun clearLocalAiCredential() {
@@ -719,6 +809,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             username = username,
         )
         _localAiConnection.value = LocalAiConnectionState.Testing
+        // The test also asks which reasoning levels the model offers.
+        queryLocalAiReasoning(settings, accessCredential)
         viewModelScope.launch {
             runCatching { localAiConnectionTester.test(settings, accessCredential) }
                 .onSuccess { _localAiConnection.value = LocalAiConnectionState.Success(it) }
@@ -1437,6 +1529,22 @@ private data class MainUiCore(
     val suggestions: ReceiptTextSuggestions,
     val reconciliations: List<ReconciliationWithLines>,
 )
+
+/** Reasoning choices for one model on one server, as the settings show them. */
+data class LocalAiReasoningState(
+    val baseUrl: String = "",
+    val model: String = "",
+    val loading: Boolean = false,
+    /** Null while unknown: not reported for the model, or the server could not be asked. */
+    val options: List<String>? = null,
+    /** The choice to preselect when [options] are known. */
+    val selected: String? = null,
+    /** What single receipts are sent with while the options are unknown; null means no reasoning. */
+    val inEffect: String? = null,
+) {
+    fun matches(baseUrl: String, model: String): Boolean =
+        localAiReasoningKey(this.baseUrl, this.model) == localAiReasoningKey(baseUrl, model)
+}
 
 sealed interface LocalAiConnectionState {
     data object Idle : LocalAiConnectionState

@@ -236,9 +236,15 @@
     <string name="quota_not_available">Gemini does not expose your remaining quota through an API key. Google AI Studio shows active RPM, TPM and daily limits plus usage.</string>
     <string name="open_quota_dashboard">Check quota in AI Studio</string>
     <string name="local_ai_server">Local AI server</string>
-    <string name="local_ai_connection_hint">The test requests the OpenAI-compatible model list directly from the configured address. Receipt images are sent only when you tap “Analyze image”.</string>
+    <string name="local_ai_connection_hint">The test requests the model list and the model\'s reasoning levels directly from the configured address. Receipt images are sent only when you tap “Analyze image”.</string>
     <string name="local_ai_base_url">Server address</string>
     <string name="local_ai_model">Model</string>
+    <string name="local_ai_receipt_reasoning">Reasoning for individual receipts</string>
+    <string name="local_ai_receipt_reasoning_hint">The server reports the levels for the configured model. With reasoning the model thinks before it answers, which takes considerably longer. Statements and OCR-only requests stay without reasoning.</string>
+    <string name="local_ai_reasoning_loading">Requesting reasoning levels …</string>
+    <string name="local_ai_reasoning_unavailable">Reasoning levels cannot be determined</string>
+    <string name="local_ai_reasoning_kept">The saved level “%1$s” stays in effect.</string>
+    <string name="local_ai_reasoning_kept_off">Individual receipts are sent without reasoning, as before.</string>
     <string name="authentication">Authentication</string>
     <string name="basic_authentication">Basic</string>
     <string name="bearer_token">Bearer token</string>

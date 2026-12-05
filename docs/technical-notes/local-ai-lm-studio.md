@@ -142,7 +142,9 @@ Offen:
 - Bis eine Version mit dieser Änderung veröffentlicht ist, bleibt Qwen3.8 die
   geprüfte Wahl. Mit aufrechten Bildern ist Qwen4 eine deutlich schnellere
   Alternative mit etwas mehr leeren Feldern, die in der App als prüfbedürftig
-  erscheinen.
+  erscheinen. Das gilt für Qwen4 ohne LM Studios Modellprofil; mit dem Profil
+  blieben die Felder nicht mehr leer (siehe „Reasoning bei Qwen4“, zweiter
+  Stand).
 - Unabhängig vom Modell: eindeutige Tausendertrennzeichen tolerieren, damit
   eine einzelne so formatierte Zeile nicht die ganze Rechnung verwirft, und
   eine in der Beschreibung stehende Checknummer übernehmen, wenn das Feld leer
@@ -153,10 +155,14 @@ Testdaten-Repository.
 
 ## Reasoning bei Qwen4 (05.12.2026)
 
-Die App sendet an den lokalen Endpunkt `reasoning_effort: none`. Geprüft
-wurde, was Qwen4 mit eingeschaltetem Reasoning leistet.
+Bis v0.5.0 sendet die App an den lokalen Endpunkt immer
+`reasoning_effort: none`. Geprüft wurde, was Qwen4 mit Reasoning leistet – am
+selben Tag zweimal, weil sich dazwischen die Einbindung des Modells in LM
+Studio geändert hat. Maßgeblich ist der zweite Stand.
 
-### Stufen
+### Erster Stand, ohne Modellprofil: nur aus und an
+
+In der Nacht war die GGUF-Datei ohne LM Studios Modellprofil eingebunden.
 
 - Die Vorlage des Modells kennt nur `off`, `low`, `high` und `xhigh`; ohne
   Angabe gilt `high`. Eine Stufe „medium“ gibt es nicht.
@@ -167,7 +173,7 @@ wurde, was Qwen4 mit eingeschaltetem Reasoning leistet.
   eigene Schnittstelle nennt als unterstützte Einstellungen ausdrücklich nur
   `off` und `on`. `xhigh` ist auf diesem Weg derzeit nicht erreichbar.
 
-### Messung mit aufrechten Bildern
+Messung mit aufrechten Bildern:
 
 | Kennzahl | Qwen3.8, ohne | Qwen4, ohne | Qwen4, mit Reasoning |
 | --- | ---: | ---: | ---: |
@@ -193,9 +199,76 @@ wurde, was Qwen4 mit eingeschaltetem Reasoning leistet.
   Ladevorgängen leicht (alle Felder richtig bei 16 und bei 17 von 23 Belegen).
   Qwen3.8 mit Reasoning wurde nicht gemessen.
 
-Für den Einsatz in der App wären ein Schalter für das Reasoning des lokalen
-Anbieters und eine höhere Tokengrenze für Belege nötig. Beides ist nicht
-umgesetzt.
+### Zweiter Stand, mit dem offiziellen Modellprofil: vier Stufen
+
+Seit dem Nachmittag ist dieselbe GGUF-Datei als `qwen/qwen4-35b-a3b` mit dem
+offiziellen Modellprofil eingebunden und weiter unter der Kennung
+`qwen4-35b-a3b` geladen.
+
+- LM Studios eigene Modellliste `GET /api/v1/models` meldet für Qwen4
+  `capabilities.reasoning.allowed_options` = `off`, `low`, `high`, `xhigh`,
+  `on` und `default` = `high`, für Qwen3.8 ohne Profil `off`, `on` und
+  `default` = `on`. Die OpenAI-kompatible Liste `/v1/models` enthält diese
+  Angaben nicht.
+- `/v1/chat/completions` nimmt als `reasoning_effort` weiterhin `none`,
+  `minimal`, `low`, `medium`, `high` und `xhigh` an und weist `off` und `on`
+  mit HTTP 400 ab. Die Stufen wirken jetzt unterschiedlich: Eine Rechenfrage
+  brauchte 0, 342, 529 und 941 Reasoning-Tokens bei `none`, `low`, `high` und
+  `xhigh`. `medium` verhält sich wie `high`, `minimal` wie `low`.
+
+Messung mit aufrechten Bildern, je Stufe ein Lauf direkt nacheinander, für
+die Reasoning-Stufen mit 16.000 Ausgabe-Tokens je Beleg:
+
+| Kennzahl | Qwen3.8, ohne | Qwen4 `none` | Qwen4 `low` | Qwen4 `high` | Qwen4 `xhigh` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Belege: Checknummer, Betrag, Währung und Datum richtig | 23/23 | 23/23 | 23/23 | 23/23 | 22/23 |
+| Belege: alle Felder richtig | 20/23 | 22/23 | 22/23 | 22/23 | 22/23 |
+| Rechnungszeilen vollständig richtig | 26/26 | 26/26 | 26/26 | 26/26 | 26/26 |
+| Belege automatisch zugeordnet (Abgleich nachgebildet) | 22/22 | 22/22 | 22/22 | 22/22 | 21/22 |
+| Median Einzelbeleg | 22,3 s | 11,6 s | 47,9 s | 31,9 s | 70,8 s |
+| Alle 25 Bilder | 9,6 min | 5,0 min | 18,1 min | 16,0 min | 31,2 min |
+| Ausgabe-Tokens je Beleg (Median), davon Reasoning | 1.067, 0 | 1.056, 0 | 5.314, 4.332 | 3.518, 2.598 | 8.079, 6.917 |
+| Ausgabe-Tokens je Beleg (Höchstwert) | – | 1.491 | 8.527 | 9.251 | 16.000 |
+
+- Das Modellprofil hat mehr gebracht als das Reasoning: Ohne Reasoning liest
+  Qwen4 jetzt 22 von 23 Belegen vollständig richtig statt 16 bis 17 und ist
+  damit genauer als Qwen3.8 und doppelt so schnell.
+- Keine Reasoning-Stufe hat die Trefferquote verbessert. Jeder Lauf hat genau
+  eine Abweichung, jedes Mal eine andere (`none` ein falscher Ort, `low` eine
+  leere Menge, `high` ein falscher Postenbetrag, `xhigh` ein abgeschnittener
+  Beleg). Bei einem Lauf je Stufe liegt ein Beleg Unterschied im Zufall.
+- `low` war bei den Belegen langsamer als `high`, weil es mehr
+  Reasoning-Tokens erzeugte; bei der Rechenfrage war es umgekehrt. Ob das
+  stabil ist, zeigt ein einzelner Lauf nicht.
+- `xhigh` braucht das Sechsfache der Zeit von `none` (53 bis 140 Sekunden je
+  Beleg). Ein Beleg erreichte die 16.000 Ausgabe-Tokens noch im Reasoning und
+  blieb ohne Ergebnis; zwei weitere lagen über 12.000. Ein Nachtest desselben
+  Belegs mit 32.000 Ausgabe-Tokens endete nach 284 Sekunden ebenfalls noch im
+  Reasoning (31.567 Tokens). Eine höhere Ausgabegrenze hilft dort also nicht;
+  die App bleibt bei 16.000.
+- `low` und `high` kommen mit 16.000 Tokens aus, die längste Antwort dauerte
+  82 Sekunden.
+- Das Messwerkzeug schickt die Stufe auch mit den Rechnungen mit, die App
+  nicht. Alle 26 Zeilen waren bei jeder Stufe richtig; gebraucht wurden
+  höchstens 4.654 Ausgabe-Tokens, weit unter den 12.000 der App. Einen Gewinn
+  bringt Reasoning dort nicht, weil die Rechnungen schon ohne stimmen.
+
+### Umsetzung in der App
+
+In den Einstellungen des eigenen KI-Servers steht „Reasoning bei
+Einzelbelegen“ mit den Stufen, die der Server für das eingetragene Modell
+meldet; die Regeln stehen in `decisions/ai-image-extraction.md`. Gesendet wird
+weiter über `/v1/chat/completions`. Ohne gespeicherte Stufe bleibt es bei
+`none` und 4.000 Ausgabe-Tokens.
+
+Nicht geprüft:
+
+- die Abfrage aus der App über den öffentlichen HTTPS-Zugang mit Anmeldung
+  (ohne Anmeldung antwortet der Zugang für `/api/v1/models` wie für
+  `/v1/models` mit HTTP 401),
+- Qwen3.8 mit Reasoning und ein Modell, das Stufen ohne `off` meldet,
+- Reasoning bei Rechnungen in der App, bei reiner Texterkennung und bei
+  Abgleichszusammenfassungen; alle drei senden weiter `none`.
 
 ## Emulator-Durchstich vom 29.08.2026
 

@@ -236,9 +236,15 @@
     <string name="quota_not_available">Das persönliche Restkontingent stellt Gemini nicht über den API-Key bereit. Aktive RPM-, TPM- und Tageslimits sowie die Nutzung zeigt Google AI Studio.</string>
     <string name="open_quota_dashboard">Kontingent in AI Studio prüfen</string>
     <string name="local_ai_server">Lokaler KI-Server</string>
-    <string name="local_ai_connection_hint">Der Test fragt die OpenAI-kompatible Modellliste direkt über die eingetragene Adresse ab. Belegbilder werden erst über „Bild auswerten“ gesendet.</string>
+    <string name="local_ai_connection_hint">Der Test fragt die Modellliste und die Reasoning-Stufen des Modells direkt über die eingetragene Adresse ab. Belegbilder werden erst über „Bild auswerten“ gesendet.</string>
     <string name="local_ai_base_url">Serveradresse</string>
     <string name="local_ai_model">Modell</string>
+    <string name="local_ai_receipt_reasoning">Reasoning bei Einzelbelegen</string>
+    <string name="local_ai_receipt_reasoning_hint">Die Stufen meldet der Server für das eingetragene Modell. Mit Reasoning denkt das Modell vor der Antwort nach; das dauert deutlich länger. Rechnungen und reine Texterkennung bleiben ohne Reasoning.</string>
+    <string name="local_ai_reasoning_loading">Reasoning-Stufen werden abgefragt …</string>
+    <string name="local_ai_reasoning_unavailable">Reasoning-Stufen nicht ermittelbar</string>
+    <string name="local_ai_reasoning_kept">Es bleibt bei der gespeicherten Stufe „%1$s“.</string>
+    <string name="local_ai_reasoning_kept_off">Einzelbelege werden wie bisher ohne Reasoning gesendet.</string>
     <string name="authentication">Authentifizierung</string>
     <string name="basic_authentication">Basic</string>
     <string name="bearer_token">Bearer-Token</string>

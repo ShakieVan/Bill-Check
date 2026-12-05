@@ -10,6 +10,7 @@ import de.shakie.billcheck.data.LocalTextRecognizer
 import de.shakie.billcheck.data.GeminiModelCatalog
 import de.shakie.billcheck.data.LocalAiConnectionTester
 import de.shakie.billcheck.data.LocalAiExtractionProvider
+import de.shakie.billcheck.data.LocalAiReasoningCatalog
 import de.shakie.billcheck.data.LocalAiSettingsStore
 import de.shakie.billcheck.data.DataTransferManager
 import de.shakie.billcheck.data.HomeCurrencySettingsStore
@@ -24,6 +25,7 @@ class BillCheckApplication : Application() {
     val localAiSettingsStore by lazy { LocalAiSettingsStore(this) }
     val localAiExtractionProvider by lazy { LocalAiExtractionProvider(this, localAiSettingsStore) }
     val localAiConnectionTester by lazy { LocalAiConnectionTester() }
+    val localAiReasoningCatalog by lazy { LocalAiReasoningCatalog() }
     val localTextRecognizer by lazy { LocalTextRecognizer(this) }
     val geminiModelCatalog by lazy { GeminiModelCatalog() }
     val dataTransferManager by lazy { DataTransferManager(this, database) }
