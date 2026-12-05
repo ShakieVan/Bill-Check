@@ -23,10 +23,16 @@ internal object GeminiPromptFactory {
                 no visible or otherwise unambiguous currency evidence, return an empty currencyCode;
                 the expected currency is context, not evidence or a fallback. Never silently convert
                 amounts. Do not include room number, signature, or handwritten tip.
-                For location return only the specific restaurant, bar, lounge, pool, or beach venue
-                where the charge occurred. Exclude the hotel or resort name, city, region, country,
-                street, and other address text. For example, prefer "Sunset Lobby" over
-                "Utopia Beach Club, Marsa Alam, Sunset Lobby".
+                The location is the specific point-of-sale area where the charge was incurred — a named
+                bar, restaurant, lounge, pool, or beach area — not the overall property. Treat the branded
+                property name in the header (often the first line, sometimes wrapped in asterisks) as the
+                resort or hotel name to exclude, even if that name contains words such as "Beach," "Club,"
+                "Resort," or "Hotel." When the header lists more than one place name, select the line that
+                identifies the particular eating, drinking, or swimming area rather than the parent
+                property. A line that names a beach, pool, or bar as a sub-venue under the property name
+                is the correct location, while the property name above it is not. Never let a generic word
+                like "Beach" or "Club" inside the property name cause you to return the property name as
+                the venue.
                 Keep decimal amounts as plain strings without currency symbols. Use YYYY-MM-DD for
                 dates and HH:mm in 24-hour format for the visibly printed receipt time. Return an
                 empty string when either value is not visible. Never infer the time from the image

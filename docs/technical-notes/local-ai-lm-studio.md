@@ -356,6 +356,116 @@ Nicht geprüft:
 - Reasoning bei Rechnungen in der App, bei reiner Texterkennung und bei
   Abgleichszusammenfassungen; alle drei senden weiter `none`.
 
+## Ort: Hotelname oder Bewirtungsort (05./06.12.2026)
+
+Nach den Reasoning-Messungen betrafen fast alle verbliebenen Abweichungen
+beider Modelle den Ort: Hotelname statt Bewirtungsort. Betroffen sind Belege,
+deren Kopf drei Namenszeilen trägt – Hotel, Stadt, Bewirtungsort – und bei
+denen der Hotelname selbst nach einem Lokal klingt („… Beach Club“), der
+Bewirtungsort dagegen nach einer Ortsangabe („… Beach“).
+
+### Das Modell gefragt
+
+Beide Modelle bekamen ihren Fehlbeleg mit der Anfrage der App, danach ihre
+eigene Antwort, den richtigen Wert und die Bitte, den Fehler zu begründen und
+die Anweisung für den Ort neu zu formulieren – einmal ohne, einmal mit
+Reasoning (privates Werkzeug `tools/confront-model.mjs`).
+
+- Ohne Reasoning räumten beide ein, dass der Hotelname ausgeschlossen ist,
+  behaupteten aber, der Beleg nenne gar keinen eigenen Bewirtungsort. Mit
+  Reasoning nannten beide sofort den richtigen.
+- Begründet haben beide gleich: die erste, auffälligste Kopfzeile genommen,
+  deren Name „Beach“ und „Club“ enthält, und den eigentlichen Ort für eine
+  Adresszeile gehalten.
+- Solche Erklärungen sind nachträglich geschriebene Texte, keine Auskunft
+  darüber, wie die Antwort entstand. Die Vorschläge wurden deshalb gemessen.
+
+### Gemessen
+
+Jede Fassung ersetzt nur den Absatz zum Ort. Sieb: die acht Belege mit
+besonderem Kopf (die drei oben beschriebenen, drei mit teilweise verdecktem
+Kopf, ein handgeschriebener, ein einzelner eines weiteren Bewirtungsorts),
+ohne Reasoning. Mehrere Zahlen in einer Zelle sind mehrere Läufe.
+
+| Fassung des Absatzes zum Ort | Qwen4 | Qwen3.8 |
+| --- | ---: | ---: |
+| Anweisung bis v0.5.0 (Beispiel nennt das Hotel der Testbelege) | 7/8, 7/8 | 5/8 |
+| dieselbe, Beispiel mit erfundenem Hotel | 4/8 | 5/8 |
+| dieselbe ohne Beispiel | 3/8 | – |
+| erfundenes Beispiel, Hotelname der Reise ausdrücklich genannt | 5/8 | – |
+| Vorschlag von Qwen4 ohne Reasoning | 2/8 | – |
+| Vorschlag von Qwen4 mit Reasoning | 4/8 | – |
+| eigene Fassung: Kopf vom Allgemeinen zum Besonderen, letzte Namenszeile | 7/8 | 8/8 |
+| wie zuvor, Kopfzeilen in einem zusätzlichen Feld zuerst abschreiben | 8/8 | 7/8 |
+| Vorschlag von Qwen3.8 mit Reasoning | 8/8 | 8/8 |
+| wie zuvor mit dem vom Modell vorgeschlagenen Satz am Anfang | 7/8 | 7/8 |
+| Anweisung bis v0.5.0, davor „I am not a human. I only want facts.“ | 8/8, 8/8, 8/8 | 6/8 |
+| Anweisung bis v0.5.0, davor ein belangloser Satz (Gegenprobe) | 7/8 | – |
+
+Alle 25 Bilder, ohne Reasoning, Belege mit allen Feldern richtig:
+
+| Fassung des Absatzes zum Ort | Qwen4 | Qwen3.8 |
+| --- | ---: | ---: |
+| Anweisung bis v0.5.0 | 22/23 (in drei Läufen 22, 21, 22) | 20/23 |
+| Vorschlag von Qwen3.8 mit Reasoning – jetzt in der App | 23/23, 23/23 | 23/23 |
+| eigene Fassung, letzte Namenszeile | 22/23, 22/23 | 23/23 |
+| wie zuvor, Kopfzeilen zuerst abschreiben | 23/23, 23/23 | 22/23 |
+| eigene Fassung, davor „I am not a human. I only want facts.“ | 23/23 | 23/23 |
+
+Checknummer, Betrag, Währung und Datum, die Rechnungszeilen (26/26) und die
+automatische Zuordnung (22/22) sind bei jeder Fassung vollständig. Zeit je
+Beleg und Ausgabe-Tokens ändern sich nicht; die neue Anweisung ist rund 120
+Eingabe-Tokens länger.
+
+### Befunde
+
+- Das Beispiel der alten Anweisung war eine Krücke: Es nannte das Hotel der
+  Testbelege. Mit einem erfundenen Hotel im Beispiel fällt Qwen4 im Sieb von 7
+  auf 4 von 8 und nennt den Hotelnamen auch auf Belegen, die es vorher richtig
+  las. Die guten Zahlen von Qwen4 beruhten also zum Teil darauf, dass die
+  Anweisung dieses eine Hotel kannte; bei einem anderen Hotel hätte die App
+  schlechter gelesen, als die Messungen zeigten. Qwen3.8 hat das Beispiel nicht
+  genutzt.
+- Den Hotelnamen ausdrücklich zu nennen hilft nicht: Qwen4 weicht dann auf die
+  Stadt aus oder lässt den Ort leer. Es fehlt nicht das Wissen, welche Zeile
+  das Hotel ist, sondern dass die unscheinbare dritte Zeile ein Bewirtungsort
+  ist.
+- Die Vorschläge von Qwen4 sind schlechter als die alte Anweisung. Der
+  Vorschlag von Qwen3.8 mit Reasoning löst es bei beiden Modellen. Er
+  beschreibt den Hotelnamen als Marke des Hauses, die Wörter wie „Beach“ oder
+  „Club“ enthalten darf, und den Ort als Bereich darunter.
+- Ein Satz am Anfang der Anweisung, den dasselbe Modell zusätzlich vorschlug,
+  verschlechtert es wieder (Stadt statt Ort). Mehr Nachdruck ist nicht besser.
+- Die eigene Fassung mit der „letzten Namenszeile“ löst das Hotel-Problem
+  ebenfalls; Qwen4 kürzt damit auf einem Beleg mit halb verdeckter Zeile den
+  Ort wiederholt um das angeschnittene Wort.
+- Die Kopfzeilen zuerst abschreiben zu lassen hilft Qwen4 und schadet Qwen3.8,
+  das dann auf dem handgeschriebenen Beleg die letzte abgeschriebene Zeile
+  nimmt. Es wäre zudem eine Änderung am Antwortformat.
+- „I am not a human. I only want facts.“ vor der Anweisung wirkt messbar und
+  wiederholbar auf einen der Belege (bei Qwen4 in vier von vier Läufen, mit
+  einem belanglosen Satz an derselben Stelle nicht). Ohne das Hotel im
+  Beispiel bewirkt der Satz nichts. Warum er wirkt, ist nicht geklärt; in der
+  App steht er nicht, weil die gewählte Fassung ohne ihn vollständig liest.
+
+### Umsetzung in der App
+
+- `GeminiPromptFactory`: Absatz zum Ort durch den Vorschlag von Qwen3.8
+  ersetzt, zeichengleich mit der gemessenen Anfrage. Die Anweisung nennt kein
+  echtes Hotel mehr.
+- `normalizeLocalLocation`: Sternchen am Anfang und Ende des Ortes und seiner
+  Vorschläge entfernt die App selbst. Ist der Anfang einer Kopfzeile verdeckt,
+  lieferten die Modelle sonst „…Rest.**“.
+
+### Grenzen
+
+- Alle Testbilder stammen aus einem Hotel, 22 der 23 Belege aus demselben
+  Kassensystem mit demselben Kopf. Die Anweisung nennt dieses Hotel nicht
+  mehr, die Zahlen zeigen also die Regel – aber nur an diesem einen Kopf. Mit
+  Belegen anderer Hotels ist sie nicht gemessen.
+- Gemini bekommt dieselbe Anweisung und ist nicht gemessen.
+- Mit Reasoning wurde die neue Anweisung nicht gemessen.
+
 ## Emulator-Durchstich vom 29.08.2026
 
 Die Debug-App wurde ausschließlich auf `emulator-5554` aktualisiert; ein

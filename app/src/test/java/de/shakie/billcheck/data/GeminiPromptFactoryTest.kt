@@ -12,8 +12,10 @@ class GeminiPromptFactoryTest {
     fun receiptPromptRequestsVenueWithoutHotelOrAddress() {
         val prompt = GeminiPromptFactory.create(AiDocumentType.RECEIPT, "EGP")
 
-        assertTrue(prompt.contains("only the specific restaurant"))
-        assertTrue(prompt.contains("Exclude the hotel or resort name"))
+        assertTrue(prompt.contains("the specific point-of-sale area where the charge was incurred"))
+        assertTrue(prompt.contains("not the overall property"))
+        assertTrue(prompt.contains("resort or hotel name to exclude"))
+        assertTrue(prompt.contains("When the header lists more than one place name"))
         assertTrue(prompt.contains("expected currency is\nEGP"))
         assertTrue(prompt.contains("not evidence or a fallback"))
         assertTrue(prompt.contains("return an empty currencyCode"))
@@ -27,11 +29,22 @@ class GeminiPromptFactoryTest {
     }
 
     @Test
+    fun receiptPromptNamesNoRealHotelOrVenue() {
+        // An example with a real hotel hands the model that one name instead of a rule, and makes
+        // measurements with receipts of that hotel look better than the instruction is.
+        val prompt = GeminiPromptFactory.create(AiDocumentType.RECEIPT, "EGP")
+
+        for (name in listOf("Utopia", "Marsa Alam", "Sunset Lobby")) {
+            assertFalse(prompt.contains(name, ignoreCase = true))
+        }
+    }
+
+    @Test
     fun statementPromptDoesNotContainReceiptLocationRule() {
         val prompt = GeminiPromptFactory.create(AiDocumentType.STATEMENT, "EUR")
 
         assertTrue(prompt.contains("every individual charge line"))
-        assertFalse(prompt.contains("specific restaurant"))
+        assertFalse(prompt.contains("point-of-sale"))
         assertTrue(prompt.contains("declaredTotal"))
         assertTrue(prompt.contains("dateAmbiguous=true"))
         assertTrue(prompt.contains("Never repeat its check number"))

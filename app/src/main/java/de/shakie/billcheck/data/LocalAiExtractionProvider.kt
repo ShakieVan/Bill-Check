@@ -460,7 +460,7 @@ internal fun localAiResponseContent(responseText: String): String {
 internal fun normalizeLocalExtraction(result: AiExtractionResult): AiExtractionResult = when (result) {
     is AiExtractionResult.Receipt -> AiExtractionResult.Receipt(
         ReceiptExtractionPlausibility.markUnsafeTotal(result.value.copy(
-            location = result.value.location.trim(),
+            location = normalizeLocalLocation(result.value.location),
             checkNumber = normalizeLocalCheckNumber(result.value.checkNumber),
             totalAmountText = normalizeLocalAmount(result.value.totalAmountText),
             currencyCode = result.value.currencyCode.trim().uppercase(Locale.ROOT),
@@ -476,7 +476,8 @@ internal fun normalizeLocalExtraction(result: AiExtractionResult): AiExtractionR
                     quantitySuggestions = it.quantitySuggestions.normalized(String::trim),
                 )
             },
-            locationSuggestions = result.value.locationSuggestions.normalized(String::trim),
+            locationSuggestions = result.value.locationSuggestions
+                .normalized(::normalizeLocalLocation),
             checkNumberSuggestions = result.value.checkNumberSuggestions
                 .normalized(::normalizeLocalCheckNumber),
             totalAmountSuggestions = result.value.totalAmountSuggestions
@@ -524,6 +525,10 @@ internal fun normalizeLocalAmount(value: String): String {
     val unwrapped = candidate.substring(firstDigit, lastDigit + 1)
     return if (wrapperIsCurrencyLabel && STRICT_AMOUNT.matches(unwrapped)) unwrapped else trimmed
 }
+
+/** Drops the decorative asterisks receipt printers put around header lines, e.g. `**Pool Bar**`. */
+internal fun normalizeLocalLocation(value: String): String =
+    value.trim { it == '*' || it.isWhitespace() }
 
 internal fun normalizeLocalCheckNumber(value: String): String {
     val trimmed = value.trim()

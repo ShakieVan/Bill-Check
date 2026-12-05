@@ -139,7 +139,17 @@ Rechnungsfelder.
 
 - `location` enthält nur den konkreten Bewirtungsort, beispielsweise
   „Sunset Lobby“ oder „Beach Restaurant“ – niemals Hotel-/Resortname, Stadt,
-  Land oder Adresse.
+  Land oder Adresse. Die Anweisung beschreibt, woran der Hotelname im Belegkopf
+  zu erkennen ist (meist die erste Zeile, auch wenn er Wörter wie „Beach“ oder
+  „Club“ enthält) und dass eine darunter genannte Bar, ein Pool oder ein
+  Strand der Ort ist.
+- Die Anweisung nennt kein echtes Hotel und keinen echten Bewirtungsort, auch
+  nicht als Beispiel. Bis v0.5.0 stand dort das Hotel der Testbelege; damit
+  kannte das Modell diesen einen Namen statt der Regel, und Messungen mit
+  diesen Belegen fielen besser aus, als die Anweisung war
+  (`GeminiPromptFactoryTest` prüft das).
+- Sternchen, mit denen Kassen Kopfzeilen einrahmen, entfernt die App selbst am
+  Anfang und Ende des Ortes und seiner Vorschläge.
 - Zimmernummer, Unterschrift und handschriftliches Trinkgeld werden ignoriert.
 - Beträge sind Dezimalstrings ohne Währungssymbol; fehlende Werte bleiben
   leer und dürfen nicht erfunden werden.

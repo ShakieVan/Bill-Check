@@ -170,6 +170,29 @@ class LocalAiExtractionProviderTest {
     }
 
     @Test
+    fun `decorative asterisks around the location are removed`() {
+        assertEquals("Pool Bar", normalizeLocalLocation("**Pool Bar**"))
+        assertEquals("Pool Bar", normalizeLocalLocation(" Pool Bar** "))
+        assertEquals("A*B Bar", normalizeLocalLocation("A*B Bar"))
+        assertEquals("", normalizeLocalLocation("***"))
+
+        // A partly covered header line keeps only its closing asterisks.
+        val content = JSONObject()
+            .put("location", "Pool Bar**")
+            .put("checkNumber", "123")
+            .put("totalAmount", "20.50")
+            .put("currencyCode", "EGP")
+            .put("date", "2026-08-20")
+            .put("items", JSONArray())
+        val parsed = parseLocalExtractionResponse(AiDocumentType.RECEIPT, completionResponse(content))
+        val normalized = normalizeLocalExtraction(parsed) as AiExtractionResult.Receipt
+
+        assertEquals("Pool Bar", normalized.value.location)
+        assertEquals("Pool Bar", normalized.value.locationSuggestions.preferred)
+        assertEquals("Pool Bar", normalized.value.locationSuggestions.candidates.single().value)
+    }
+
+    @Test
     fun `currency labels are removed from otherwise strict extracted amounts`() {
         assertEquals("949.14", normalizeLocalAmount("LE949.14"))
         assertEquals("949.14", normalizeLocalAmount("949,14 EGP"))

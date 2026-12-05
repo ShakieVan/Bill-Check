@@ -1,5 +1,33 @@
 # Entwicklungsprotokoll
 
+## 06.12.2026 – Anweisung für den Ort ohne echtes Hotel
+
+- Anlass: Die verbliebenen Lesefehler der lokalen Modelle betrafen fast alle
+  den Ort – Hotelname statt Bewirtungsort, auf Belegen, deren Hotelname nach
+  einem Lokal klingt und deren Bewirtungsort nach einer Ortsangabe.
+- Beide Modelle wurden mit ihrem Fehlbeleg und ihrer falschen Antwort
+  konfrontiert und um eine neue Formulierung gebeten. Die Vorschläge und
+  eigene Fassungen wurden an acht kritischen Belegen gesiebt und die besten
+  mit allen 25 Bildern gemessen.
+- Fehlschlag, der die Messung erst erklärte: Die bisherige Anweisung nannte
+  als Beispiel das Hotel der Testbelege. Mit einem erfundenen Hotel im
+  Beispiel las Qwen4 deutlich schlechter. Die alten Zahlen galten also für
+  dieses eine Hotel, nicht für die Anweisung.
+- Fehlschläge: die Vorschläge von Qwen4, das ausdrückliche Nennen des
+  Hotelnamens und ein zusätzlicher mahnender Satz am Anfang – alle schlechter
+  oder ohne Wirkung.
+- Übernommen: der Vorschlag von Qwen3.8 mit Reasoning. Beide Modelle lesen
+  damit ohne Reasoning alle 23 Belege vollständig richtig (vorher Qwen4 21 bis
+  22, Qwen3.8 20), ohne Mehrzeit. Die Anweisung nennt kein echtes Hotel mehr.
+- Die App entfernt Sternchen am Anfang und Ende des Ortes selbst.
+- Regressionstests: `GeminiPromptFactoryTest` prüft den neuen Absatz und dass
+  die Anweisung kein echtes Hotel und keinen echten Bewirtungsort nennt;
+  `LocalAiExtractionProviderTest` prüft das Entfernen der Sternchen.
+- Nicht geprüft: Belege anderer Hotels (alle Testbilder stammen aus einem
+  Haus), Gemini mit der neuen Anweisung, die neue Anweisung mit Reasoning.
+- Einzelheiten: `technical-notes/local-ai-lm-studio.md`, Abschnitt „Ort:
+  Hotelname oder Bewirtungsort“.
+
 ## 05.12.2026 – Reasoning-Stufe für Einzelbelege vom Server erfragt
 
 - Anlass: Qwen4 ist auf dem eigenen LM-Studio-Server seit dem 05.12.2026 mit
