@@ -18,6 +18,22 @@ mit dem Android Keystore verschlüsselt. Der Verbindungstest sendet keine
 Belegbilder. Der Nutzer wählt ausdrücklich zwischen dem privaten Server und
 Gemini; ein automatischer Cloud-Fallback findet nicht statt.
 
+Das Modell des eigenen Servers wird aus dessen Liste gewählt. Die
+Einstellungen folgen der Reihenfolge, in der die Angaben gebraucht werden:
+Serveradresse, Authentifizierung, Verbindungstest, danach Modell und
+Reasoning-Stufe. Der Verbindungstest braucht noch kein Modell; seine Antwort
+ist die Auswahlliste. Maßgeblich ist, was `GET /v1/models` nennt, denn nur
+diese Kennungen nimmt der Chat-Endpunkt an. LM Studios `GET /api/v1/models`
+ergänzt, soweit erreichbar: ein Eintrag je Modell statt je Kennung,
+Anzeigename, Quantisierung, ob das Modell geladen ist und ob es Bilder liest;
+Modelle anderer Art wie Embedding-Modelle entfallen. Ein geladenes Modell wird
+unter der Kennung seiner geladenen Instanz angeboten, ein nicht geladenes
+unter seinem Schlüssel. Nichts davon wird aus dem Modellnamen abgeleitet;
+fehlt die native Liste, erscheinen die Kennungen unverändert. Die Kennung
+bleibt von Hand eintragbar. Die App lädt und entlädt keine Modelle; bei einem
+nicht geladenen Modell weist sie darauf hin, dass der Server es je nach
+seiner Einstellung erst beim ersten Auftrag lädt.
+
 Für Einzelbelege kann beim eigenen Server eine Reasoning-Stufe gewählt werden.
 Die App leitet die Stufen nie aus dem Modellnamen ab, sondern fragt sie bei LM
 Studio ab: `GET /api/v1/models` mit derselben Authentifizierung, beim

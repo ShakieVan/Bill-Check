@@ -189,6 +189,7 @@ import de.shakie.billcheck.ui.LocalAiConnectionState
 import de.shakie.billcheck.ui.LocalAiReasoningState
 import kotlinx.coroutines.delay
 import de.shakie.billcheck.data.LocalAiAuthType
+import de.shakie.billcheck.data.LocalAiModelChoice
 import de.shakie.billcheck.data.AI_PROVIDER_GEMINI
 import de.shakie.billcheck.data.AI_PROVIDER_LOCAL
 import de.shakie.billcheck.ui.TransferState
@@ -1775,65 +1776,6 @@ private fun AppearanceSettingsDialog(
                             if (it.isFocused) onClearLocalAiConnectionResult()
                         },
                     )
-                    OutlinedTextField(
-                        value = localAiModel,
-                        onValueChange = {
-                            localAiModel = it
-                            onClearLocalAiConnectionResult()
-                        },
-                        label = { Text(stringResource(R.string.local_ai_model)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().onFocusChanged {
-                            if (it.isFocused) onClearLocalAiConnectionResult()
-                        },
-                    )
-                    Text(
-                        stringResource(R.string.local_ai_receipt_reasoning),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    val reasoningOptions = reasoningForFields?.options
-                    when {
-                        reasoningForFields == null || reasoningForFields.loading -> Text(
-                            stringResource(R.string.local_ai_reasoning_loading),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        reasoningOptions == null -> {
-                            Text(
-                                stringResource(R.string.local_ai_reasoning_unavailable),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.tertiary,
-                            )
-                            Text(
-                                reasoningForFields.inEffect?.let {
-                                    stringResource(R.string.local_ai_reasoning_kept, it)
-                                } ?: stringResource(R.string.local_ai_reasoning_kept_off),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        else -> {
-                            // The server's own names, two per row so that they fit a narrow phone.
-                            reasoningOptions.chunked(2).forEach { row ->
-                                Row(Modifier.fillMaxWidth()) {
-                                    row.forEach { option ->
-                                        LocalAiChoice(
-                                            label = option,
-                                            selected = localAiReasoningChoice == option,
-                                            onClick = { localAiReasoningChoice = option },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                                }
-                            }
-                            Text(
-                                stringResource(R.string.local_ai_receipt_reasoning_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
                     Text(
                         stringResource(R.string.authentication),
                         style = MaterialTheme.typography.labelLarge,
@@ -1944,27 +1886,124 @@ private fun AppearanceSettingsDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
-                        is LocalAiConnectionState.Success -> Text(
-                            if (localAiConnection.result.configuredModelAvailable) {
-                                stringResource(
-                                    R.string.connection_success,
-                                    localAiConnection.result.elapsedMilliseconds,
-                                )
-                            } else {
-                                stringResource(
-                                    R.string.connection_model_missing,
-                                    localAiConnection.result.elapsedMilliseconds,
-                                    localAiConnection.result.availableModels.joinToString(),
-                                )
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (localAiConnection.result.configuredModelAvailable) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.tertiary
-                            },
-                        )
+                        is LocalAiConnectionState.Success -> {
+                            // Judged against the model field as it is now, not as it was when tested.
+                            val elapsed = localAiConnection.result.elapsedMilliseconds
+                            val modelOffered = localAiConnection.result.offers(localAiModel)
+                            Text(
+                                when {
+                                    localAiModel.isBlank() ->
+                                        stringResource(R.string.connection_choose_model, elapsed)
+                                    modelOffered -> stringResource(R.string.connection_success, elapsed)
+                                    else -> stringResource(R.string.connection_model_missing, elapsed)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (modelOffered) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.tertiary
+                                },
+                            )
+                        }
                         else -> Unit
+                    }
+                    Text(
+                        stringResource(R.string.local_ai_model),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    // The list belongs to the tested server; it stays while only the model changes.
+                    val offeredModels = (localAiConnection as? LocalAiConnectionState.Success)?.result?.models
+                    when {
+                        offeredModels == null -> Text(
+                            stringResource(R.string.local_ai_models_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        offeredModels.isEmpty() -> Text(
+                            stringResource(R.string.local_ai_models_none),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                        else -> LocalAiModelChoiceList(
+                            models = offeredModels,
+                            selectedId = localAiModel.trim(),
+                            onSelect = { localAiModel = it },
+                        )
+                    }
+                    OutlinedTextField(
+                        value = localAiModel,
+                        onValueChange = { localAiModel = it },
+                        label = { Text(stringResource(R.string.local_ai_model_id)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val chosenModel = offeredModels?.firstOrNull { it.id == localAiModel.trim() }
+                    if (chosenModel?.readsImages == false) {
+                        Text(
+                            stringResource(R.string.local_ai_model_no_images_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (chosenModel?.loaded == false) {
+                        Text(
+                            stringResource(R.string.local_ai_model_not_loaded_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.local_ai_receipt_reasoning),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    val reasoningOptions = reasoningForFields?.options
+                    when {
+                        // Without a model there is nothing to ask the server about yet.
+                        localAiModel.isBlank() -> Text(
+                            stringResource(R.string.local_ai_reasoning_needs_model),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        reasoningForFields == null || reasoningForFields.loading -> Text(
+                            stringResource(R.string.local_ai_reasoning_loading),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        reasoningOptions == null -> {
+                            Text(
+                                stringResource(R.string.local_ai_reasoning_unavailable),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                            )
+                            Text(
+                                reasoningForFields.inEffect?.let {
+                                    stringResource(R.string.local_ai_reasoning_kept, it)
+                                } ?: stringResource(R.string.local_ai_reasoning_kept_off),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        else -> {
+                            // The server's own names, two per row so that they fit a narrow phone.
+                            reasoningOptions.chunked(2).forEach { row ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    row.forEach { option ->
+                                        LocalAiChoice(
+                                            label = option,
+                                            selected = localAiReasoningChoice == option,
+                                            onClick = { localAiReasoningChoice = option },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                            Text(
+                                stringResource(R.string.local_ai_receipt_reasoning_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(24.dp))
@@ -2026,6 +2065,49 @@ private fun LocalAiChoice(
     ) {
         RadioButton(selected = selected, onClick = onClick)
         Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/**
+ * The models a server reported, one radio row each. Names and identifiers are shown exactly as
+ * the server gives them.
+ */
+@Composable
+internal fun LocalAiModelChoiceList(
+    models: List<LocalAiModelChoice>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+) {
+    models.forEach { available ->
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .clickable { onSelect(available.id) }.padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = selectedId == available.id, onClick = { onSelect(available.id) })
+            Column {
+                Text(available.displayName ?: available.id)
+                val loadedText = when (available.loaded) {
+                    true -> stringResource(R.string.local_ai_model_loaded)
+                    false -> stringResource(R.string.local_ai_model_not_loaded)
+                    null -> null
+                }
+                val noImagesText = stringResource(R.string.local_ai_model_no_images)
+                val details = listOfNotNull(
+                    available.id.takeIf { available.displayName != null },
+                    available.quantization,
+                    loadedText,
+                    noImagesText.takeIf { available.readsImages == false },
+                )
+                if (details.isNotEmpty()) {
+                    Text(
+                        details.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
     }
 }
 

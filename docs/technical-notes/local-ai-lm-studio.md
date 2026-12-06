@@ -466,6 +466,86 @@ Eingabe-Tokens länger.
 - Gemini bekommt dieselbe Anweisung und ist nicht gemessen.
 - Mit Reasoning wurde die neue Anweisung nicht gemessen.
 
+## Modellliste und Modellauswahl (06.12.2026)
+
+Die Einstellungen zum eigenen Server bieten die Modelle des Servers zur
+Auswahl an. Reihenfolge der Angaben: Serveradresse, Authentifizierung,
+Verbindungstest, danach Modell und Reasoning-Stufe.
+
+### Was der Server meldet
+
+Stand des eigenen LM-Studio-Servers mit geladenem Qwen4 (Kennung der
+geladenen Instanz `qwen4-35b-a3b`):
+
+- `GET /v1/models` nennt vier Kennungen: `qwen4-35b-a3b` (die geladene
+  Instanz), `qwen/qwen3.8-27b`, `qwen/qwen4-35b-a3b` (die Schlüssel der beiden
+  Sprachmodelle) und `text-embedding-nomic-embed-text-v1.5`. Dasselbe Modell
+  steht also zweimal da, und das Embedding-Modell ist nicht als solches
+  erkennbar.
+- `GET /api/v1/models` nennt drei Einträge mit `type` (`llm` oder
+  `embedding`), `key`, `display_name`, `quantization.name`,
+  `loaded_instances[].id`, `capabilities.vision` und `variants`.
+
+### Regel der App (`localAiModelChoices`)
+
+- Angeboten wird nur, was `GET /v1/models` nennt. Ist Just-in-Time-Laden am
+  Server aus, nennt diese Liste nur geladene Modelle; ein Modell, das dort
+  fehlt, nähme der Chat-Endpunkt nicht an.
+- Die native Liste ergänzt: ein Eintrag je Modell, Anzeigename, Quantisierung,
+  „geladen“ oder „nicht geladen“, „liest keine Bilder“. Einträge, deren `type`
+  nicht `llm` ist, entfallen. Geladene Modelle stehen oben.
+- Ein geladenes Modell wird unter der Kennung seiner geladenen Instanz
+  angeboten, ein nicht geladenes unter seinem Schlüssel (oder einer Variante,
+  wenn nur die gelistet ist). Hat ein Modell mehrere geladene Instanzen,
+  erscheint jede.
+- Kennungen, die die native Liste nicht kennt, bleiben ohne Zusatzangaben
+  wählbar. Antwortet die native Liste nicht (anderer Server, vom Proxy
+  gesperrt), erscheinen alle Kennungen unverändert.
+- Nichts wird aus dem Modellnamen abgeleitet.
+
+Warum die Kennung der Instanz: Ob LM Studio eine Anfrage mit dem Schlüssel
+`qwen/qwen4-35b-a3b` der unter anderem Namen geladenen Instanz zuordnet oder
+eine zweite Kopie lädt, ist nicht geprüft. Der Versuch hätte auf dem Server
+ein zweites 37-GB-Modell laden können und unterblieb deshalb. Mit der Kennung
+der Instanz stellt sich die Frage nicht.
+
+### Geprüft
+
+- Unit-Tests: `LocalAiModelsTest` (Zuordnung, mit der Antwortform des eigenen
+  Servers), `LocalAiConnectionTesterTest` (Test ohne Modell, native Liste über
+  dieselbe Adresse mit Proxy-Präfix und Anmeldung, abgelehnte native Liste).
+- Gegen den echten Server, nur lesend: `LocalAiModelsIntegrationTest`
+  (`BILLCHECK_TEST_LM_STUDIO=1`). Aus den vier Kennungen werden zwei Einträge:
+  „Qwen4 35B A3B“ als `qwen4-35b-a3b`, geladen, liest Bilder; „Qwen3.8 27B“
+  als `qwen/qwen3.8-27b`, nicht geladen.
+- Darstellung und Auswahl: `LocalAiModelChoiceListUiTest` auf dem Emulator
+  `BillCheck_Test_API_36`. Der Test legt ein Bild der Liste ab, wenn der Build
+  `additionalTestOutputDir` übergibt
+  (`app/build/outputs/connected_android_test_additional_output/`).
+- Die neue Reihenfolge wurde im Emulator am geöffneten Einstellungsdialog
+  angesehen, ohne Server.
+
+### Nicht geprüft
+
+- Die Auswahl im laufenden Dialog gegen einen Server: Die App verlangt HTTPS,
+  der Emulator erreicht den Server nur unverschlüsselt, und der HTTPS-Zugang
+  braucht die Anmeldung des Nutzers.
+- Ob der HTTPS-Zugang `GET /api/v1/models` durchlässt. Wenn nicht, erscheinen
+  die vier Kennungen ohne Zusatzangaben.
+- Die Wahl eines nicht geladenen Modells. Sie wurde nicht ausgelöst, weil der
+  Server dabei ein Modell laden würde.
+
+### Stolpersteine beim Emulatortest
+
+- Hängt ein Handy am PC, installiert `connectedDebugAndroidTest` auf jedem
+  verbundenen Gerät. `ANDROID_SERIAL=emulator-<Port>` beschränkt den Lauf auf
+  den Emulator.
+- Der Emulator hat rund 550 MB frei, die Debug-APK ist 111 MB groß. Eine
+  liegen gebliebene `/data/local/tmp/app-debug.apk` ließ `installDebug` mit
+  `INSTALL_FAILED_INSUFFICIENT_STORAGE` scheitern; nach dem Löschen ging es.
+- In Git Bash wird aus `/sdcard/…` in adb-Befehlen ein Windows-Pfad;
+  `MSYS_NO_PATHCONV=1` verhindert das.
+
 ## Emulator-Durchstich vom 29.08.2026
 
 Die Debug-App wurde ausschließlich auf `emulator-5554` aktualisiert; ein

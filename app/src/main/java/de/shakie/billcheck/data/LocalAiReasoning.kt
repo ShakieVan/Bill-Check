@@ -89,7 +89,7 @@ internal fun parseLocalAiReasoningOptions(responseBody: String, model: String): 
 }
 
 /** Strings of the array [name]; with [field] the array holds objects and that field is read. */
-private fun JSONObject.strings(name: String, field: String?): List<String> {
+internal fun JSONObject.strings(name: String, field: String?): List<String> {
     val array: JSONArray = optJSONArray(name) ?: return emptyList()
     return (0 until array.length()).mapNotNull { index ->
         val value = if (field == null) {

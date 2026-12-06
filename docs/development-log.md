@@ -1,5 +1,30 @@
 # Entwicklungsprotokoll
 
+## 06.12.2026 – Modellauswahl für den eigenen Server
+
+- Anlass: Das Modell des eigenen Servers musste als Kennung getippt werden,
+  und der Verbindungstest verlangte es, bevor er die Modelle nennen konnte.
+- Die Einstellungen sind neu geordnet: Serveradresse, Authentifizierung,
+  Verbindungstest, danach Modell und Reasoning-Stufe. Der Verbindungstest
+  läuft ohne Modell; seine Antwort ist die Auswahlliste.
+- Die Liste verbindet `GET /v1/models` (was der Chat-Endpunkt annimmt) mit LM
+  Studios `GET /api/v1/models` (Anzeigename, Quantisierung, geladen, liest
+  Bilder). Ein geladenes Modell wird unter der Kennung seiner geladenen
+  Instanz angeboten, Embedding-Modelle entfallen. Ohne native Liste erscheinen
+  die Kennungen unverändert. Die Kennung bleibt von Hand eintragbar.
+- Die Meldung unter dem Verbindungstest richtet sich nach dem Modellfeld, wie
+  es gerade ist, nicht wie es beim Test war. Ohne Modell steht beim Reasoning
+  ein Hinweis statt „nicht ermittelbar“.
+- Geprüft: Unit-Tests, `LocalAiModelsIntegrationTest` nur lesend gegen den
+  echten Server (vier Kennungen werden zu zwei Einträgen),
+  `LocalAiModelChoiceListUiTest` auf dem Emulator, neue Reihenfolge im
+  Emulator angesehen.
+- Nicht geprüft: die Auswahl im laufenden Dialog gegen einen Server über HTTPS
+  mit Anmeldung, die native Liste über den HTTPS-Zugang, die Wahl eines nicht
+  geladenen Modells.
+- Einzelheiten: `technical-notes/local-ai-lm-studio.md`, Abschnitt
+  „Modellliste und Modellauswahl“.
+
 ## 06.12.2026 – Anweisung für den Ort ohne echtes Hotel
 
 - Anlass: Die verbliebenen Lesefehler der lokalen Modelle betrafen fast alle
