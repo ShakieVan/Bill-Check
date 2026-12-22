@@ -546,6 +546,53 @@ der Instanz stellt sich die Frage nicht.
 - In Git Bash wird aus `/sdcard/…` in adb-Befehlen ein Windows-Pfad;
   `MSYS_NO_PATHCONV=1` verhindert das.
 
+## Muse Glimmer 1.5 gegen Qwen4 (22.12.2026)
+
+Gemessen mit den 25 privaten Testbildern (23 Belege, 2 Rechnungen), aufrecht
+und mit der Anfrage der App. Muse Glimmer 1.5 30B in Metas INT4-Fassung
+(17,4 GB mit Bildteil), Qwen4 35B A3B in Q4_K_M (37 GB). Beide mit
+`--gpu max`, Kontext 65.536 und einem parallelen Platz.
+
+| Kennzahl | Qwen4 none | Qwen4 low | Muse low (zwei Läufe) | Muse none |
+| --- | ---: | ---: | ---: | ---: |
+| Belege: alle Felder richtig | 23/23 | 23/23 | 23/23, 23/23 | 3/23 |
+| Rechnungszeilen vollständig richtig | 26/26 | 26/26 | 26/26, 26/26 | 26/26 |
+| Belege automatisch zugeordnet | 22/22 | 22/22 | 22/22, 22/22 | 3/22 |
+| Median je Einzelbeleg | 11,7 s | 33,4 s | 24,3 s | 87,9 s |
+| Ausgabe-Tokens je Beleg (Median) | 1.055 | 3.604 | 1.030 | 3.944 |
+
+### Befunde
+
+- Muse liest mit `low` alles fehlerfrei, braucht aber gut doppelt so lange wie
+  Qwen4 ohne Reasoning. Qwen4 bleibt für die App die bessere Wahl.
+- Muse hat keine Stufe „aus“. Der Server meldet `low`, `medium`, `high` und
+  `xhigh`. `reasoning_effort: none` nimmt er an, das Modell denkt trotzdem etwa
+  so lange wie bei `xhigh`. 20 von 23 Belegen liefen dadurch ins Limit von
+  4.000 Ausgabe-Tokens und lieferten kein Ergebnis.
+- Kennt die App die Stufen, wählt sie die niedrigste vor, hier `low`, und
+  speichert sie mit den Einstellungen. Kennt sie die Stufen nicht (native Liste
+  gesperrt), sendet sie `none`, und Belege scheitern mit Muse meist.
+- Rechnungen, Zeilentranskript und Zusammenfassung sendet die App immer mit
+  `none`. Die beiden Rechnungen gelangen mit Muse, dauerten aber 58 und 81 s.
+  Transkript und Zusammenfassung sind mit Muse nicht geprüft; ihre Limits
+  (4.000 und 1.000) sind knapper als das der Rechnungen (12.000).
+
+### Rechenmodul von LM Studio
+
+- Muse braucht ein neueres Modul als 2.86.0 (llama.cpp, CUDA 12). Dort bricht
+  das Laden mit „unknown projector type: muse-glimmer-1.5“ ab; mit 2.89.0 geht
+  es.
+- Mit 2.89.0 liest Qwen4 etwas schneller (10,2 s), lässt aber auf einem Beleg
+  den Ort leer: 22/23. Einzeln wiederholt blieb er mit 2.89.0 fünfmal leer und
+  war mit 2.86.0 viermal richtig. Ein Modulwechsel kann das Leseergebnis also
+  ändern, ohne dass Modell oder Anweisung sich ändern; danach neu messen.
+- Auf dem eigenen Server ist wieder 2.86.0 ausgewählt, 2.89.0 liegt daneben.
+
+### Nicht geprüft
+
+Muse in der App auf einem Gerät, mit Metas Beschleuniger (`dflash`), mit
+höheren Stufen und in 8 Bit.
+
 ## Emulator-Durchstich vom 29.08.2026
 
 Die Debug-App wurde ausschließlich auf `emulator-5554` aktualisiert; ein

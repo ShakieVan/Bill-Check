@@ -1,5 +1,22 @@
 # Entwicklungsprotokoll
 
+## 22.12.2026 – Muse Glimmer 1.5 gegen Qwen4 gemessen
+
+- Anlass: Metas neues Modell sollte gegen Qwen4 antreten. Gemessen mit den 25
+  privaten Testbildern und der Anfrage der App, keine Änderung an der App.
+- Muse liest mit `low` in zwei Läufen alle 23 Belege und 26 Rechnungszeilen
+  richtig, braucht aber 24,3 s je Beleg. Qwen4 schafft dasselbe ohne Reasoning
+  in 11,7 s und bleibt die bessere Wahl.
+- Fehlschlag: Muse lässt sich nicht auf „aus“ stellen. Mit `none` denkt es
+  weiter und läuft bei 20 von 23 Belegen ins Limit von 4.000 Ausgabe-Tokens.
+- Fehlschlag: Das für Muse nötige neuere Rechenmodul von LM Studio (2.89.0)
+  verschlechtert Qwen4 auf einem Beleg wiederholbar. Der Server steht deshalb
+  wieder auf 2.86.0.
+- Nicht geprüft: Muse in der App auf einem Gerät, Transkript und
+  Zusammenfassung mit Muse.
+- Einzelheiten: `technical-notes/local-ai-lm-studio.md`, Abschnitt „Muse
+  Glimmer 1.5 gegen Qwen4“.
+
 ## 06.12.2026 – Modellauswahl für den eigenen Server
 
 - Anlass: Das Modell des eigenen Servers musste als Kennung getippt werden,
